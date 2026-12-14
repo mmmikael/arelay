@@ -177,14 +177,20 @@ export async function getInboxSessionStats(ownerUserId: string): Promise<{
 	};
 }
 
-export async function getSession(id: string, ownerUserId?: string): Promise<InboxSession | null> {
+type SessionWithDeliveryType = InboxSession & { delivery_type: string };
+
+export async function getSession(
+	id: string,
+	ownerUserId?: string
+): Promise<SessionWithDeliveryType | null> {
 	await ensureSchema();
 	const db = getDb();
 	const rows = ownerUserId
-		? await db<InboxSession[]>`
+		? await db<SessionWithDeliveryType[]>`
 		SELECT
 			id,
 			owner_user_id,
+			delivery_type,
 			encryption_version,
 			encrypted_title,
 			encrypted_summary,
@@ -198,10 +204,11 @@ export async function getSession(id: string, ownerUserId?: string): Promise<Inbo
 		WHERE id = ${id} AND owner_user_id = ${ownerUserId}
 		LIMIT 1
 	`
-		: await db<InboxSession[]>`
+		: await db<SessionWithDeliveryType[]>`
 		SELECT
 			id,
 			owner_user_id,
+			delivery_type,
 			encryption_version,
 			encrypted_title,
 			encrypted_summary,

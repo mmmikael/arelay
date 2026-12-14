@@ -62,6 +62,7 @@ export async function loadSidebarSessionTitles(
 				session.encrypted_summary,
 				privateKey
 			);
+			if (options.isCancelled?.()) return;
 			if (meta) {
 				// Share decrypted metadata with the warm path via the session detail
 				// cache so the same session meta is never decrypted twice.

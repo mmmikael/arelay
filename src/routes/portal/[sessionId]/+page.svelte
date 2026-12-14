@@ -1,19 +1,10 @@
 <script lang="ts">
-	import { afterNavigate, invalidate } from '$app/navigation';
 	import { navigating } from '$app/stores';
 	import { fetchAndDecryptArtifactBytes } from '$lib/artifact-bytes';
 	import { decryptString, type EncryptedEnvelope } from '$lib/e2ee';
-	import { decryptEncryptedSessionMeta } from '$lib/session-detail-decrypt';
-	import {
-		getSessionDetailCache,
-		mergeSessionDetailCache,
-		sessionDetailCacheKey
-	} from '$lib/session-detail-cache';
-	import { isSessionPagePrefetched } from '$lib/session-prefetch';
-	import {
-		decryptEmailDraftFields,
-		type DecryptedEmailDraftFields
-	} from '$lib/email-draft-decrypt';
+	import { getSessionDetailCache, sessionDetailCacheKey } from '$lib/session-detail-cache';
+	import { loadSessionMetadata, warmArtifactBytes } from '$lib/session-prefetch';
+	import type { DecryptedEmailDraftFields } from '$lib/email-draft-decrypt';
 	import {
 		emailDraftForActiveSession,
 		emptySessionDetailViewState,
@@ -25,12 +16,7 @@
 	import HtmlArtifactPreview from '$lib/components/portal/HtmlArtifactPreview.svelte';
 	import HtmlPreviewOpenInTabButton from '$lib/components/portal/HtmlPreviewOpenInTabButton.svelte';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
-	import {
-		ENSURE_E2EE_UNLOCK_KEY,
-		SESSION_UPDATED_AT_LOOKUP_KEY,
-		type EnsureE2eeUnlock,
-		type SessionUpdatedAtLookup
-	} from '$lib/portal-context';
+	import { ENSURE_E2EE_UNLOCK_KEY, type EnsureE2eeUnlock } from '$lib/portal-context';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Download from '@lucide/svelte/icons/download';
@@ -61,20 +47,15 @@
 	let { data }: { data: PageData } = $props();
 
 	const ensureE2eeUnlocked = getContext<EnsureE2eeUnlock>(ENSURE_E2EE_UNLOCK_KEY);
-	const sessionUpdatedAtLookup = getContext<SessionUpdatedAtLookup>(SESSION_UPDATED_AT_LOOKUP_KEY);
-
 	async function ensureUnlockedForEncrypted(): Promise<boolean> {
 		if ($e2eePrivateKey) return true;
 		return ensureE2eeUnlocked();
 	}
 
 	const navigatingToSessionId = $derived($navigating?.to?.params?.sessionId);
-	const isSwitchingSession = $derived.by(() => {
-		if (!navigatingToSessionId || navigatingToSessionId === data.session.id) return false;
-		const targetId = String(navigatingToSessionId);
-		const updatedAt = sessionUpdatedAtLookup(targetId);
-		return !isSessionPagePrefetched(targetId, updatedAt);
-	});
+	const isSwitchingSession = $derived(
+		Boolean(navigatingToSessionId && navigatingToSessionId !== data.session.id)
+	);
 
 	let activeArtifactId = $state<string | null>(null);
 	let previewExpanded = $state(false);
@@ -93,6 +74,9 @@
 	let previewToken = 0;
 	let decryptedSession = $state<{ title: string; summary: string | null } | null>(null);
 	let decryptedArtifacts = $state<Record<string, { filename: string; contentType: string }>>({});
+	// Keep the record and its plaintext together across a background refresh.
+	let displayedDraft = $state.raw<PageData['emailDraft']>(null);
+	let decryptingDraft = $state(false);
 	let decryptedEmailDraft = $state<DecryptedEmailDraftFields | null>(null);
 	// The session id `decryptedEmailDraft` was produced for. `data` updates
 	// synchronously on navigation but the decrypt effect lags, so without this
@@ -158,15 +142,6 @@
 		};
 	});
 
-	afterNavigate(({ to }) => {
-		const sessionId = to?.params?.sessionId;
-		if (!sessionId) return;
-		queueMicrotask(() => {
-			if (data.session.id !== sessionId || data.session.is_read) return;
-			void markSessionRead(sessionId);
-		});
-	});
-
 	$effect(() => {
 		const privateKey = $e2eePrivateKey;
 		const emailDraft = data.emailDraft;
@@ -175,6 +150,8 @@
 		const cacheKey = sessionDetailCacheKey(sessionUpdatedAt, emailDraft?.updated_at ?? null);
 
 		if (!privateKey) {
+			decryptingDraft = false;
+			displayedDraft = null;
 			const locked = emptySessionDetailViewState();
 			decryptedSession = locked.session;
 			decryptedArtifacts = locked.artifacts;
@@ -185,97 +162,27 @@
 
 		const cached = getSessionDetailCache(sessionId, cacheKey);
 		const view = sessionDetailViewFromCache(Boolean(emailDraft), cached);
+		decryptingDraft = Boolean(emailDraft && !view.emailDraft);
 		decryptedSession = view.session;
 		decryptedArtifacts = view.artifacts;
-		decryptedEmailDraft = view.emailDraft;
-		decryptedEmailDraftSessionId = sessionId;
-
-		const encryptedArtifacts = data.artifacts.filter(
-			(artifact) => artifact.encrypted_filename && artifact.encrypted_content_type
-		);
-		const artifactsReady = encryptedArtifacts.every((artifact) => cached?.artifacts[artifact.id]);
-		const emailDraftReady = !emailDraft || cached?.emailDraft !== undefined;
-		if (cached?.session && artifactsReady && emailDraftReady) {
-			return;
+		if (!emailDraft || view.emailDraft) {
+			displayedDraft = emailDraft;
+			decryptedEmailDraft = view.emailDraft;
+			decryptedEmailDraftSessionId = sessionId;
 		}
 
 		let cancelled = false;
-		const decryptMetadata = async () => {
-			const nextArtifacts: Record<string, { filename: string; contentType: string }> = {
-				...(cached?.artifacts ?? {})
-			};
-			let nextSession: { title: string; summary: string | null } | null = cached?.session ?? null;
-			let nextEmailDraft: DecryptedEmailDraftFields | null = cached?.emailDraft ?? null;
-
-			// Session meta, artifact metadata, and the email draft are independent
-			// envelopes; decrypt them all concurrently instead of one await at a time.
-			const tasks: Promise<void>[] = [];
-
-			if (data.session.encrypted_title && !nextSession) {
-				tasks.push(
-					(async () => {
-						nextSession = await decryptEncryptedSessionMeta(
-							data.session.encrypted_title,
-							data.session.encrypted_summary,
-							privateKey
-						);
-						if (!nextSession) {
-							console.error('[e2ee] detail session decrypt failed');
-						}
-					})()
-				);
-			}
-
-			for (const artifact of data.artifacts) {
-				if (!artifact.encrypted_filename || !artifact.encrypted_content_type) {
-					continue;
-				}
-				if (nextArtifacts[artifact.id]) continue;
-				tasks.push(
-					(async () => {
-						try {
-							const [filename, contentType] = await Promise.all([
-								decryptString(
-									artifact.encrypted_filename as unknown as EncryptedEnvelope,
-									privateKey
-								),
-								decryptString(
-									artifact.encrypted_content_type as unknown as EncryptedEnvelope,
-									privateKey
-								)
-							]);
-							nextArtifacts[artifact.id] = { filename, contentType };
-						} catch (err) {
-							console.error('[e2ee] artifact metadata decrypt failed:', err);
-						}
-					})()
-				);
-			}
-
-			if (emailDraft && cached?.emailDraft === undefined) {
-				tasks.push(
-					(async () => {
-						nextEmailDraft = await decryptEmailDraftFields(emailDraft, privateKey);
-					})()
-				);
-			}
-
-			await Promise.all(tasks);
-
-			if (!cancelled) {
-				decryptedSession = nextSession;
-				decryptedArtifacts = nextArtifacts;
-				decryptedEmailDraft = nextEmailDraft;
-				decryptedEmailDraftSessionId = sessionId;
-				mergeSessionDetailCache(sessionId, cacheKey, {
-					session: nextSession,
-					artifacts: nextArtifacts,
-					artifactIds: data.artifacts.map((artifact) => artifact.id),
-					emailDraft: nextEmailDraft
-				});
-			}
-		};
-		void decryptMetadata();
+		void loadSessionMetadata(data, privateKey).then((detail) => {
+			if (cancelled) return;
+			decryptingDraft = false;
+			if (!detail) return;
+			decryptedSession = detail.session;
+			decryptedArtifacts = detail.artifacts;
+			displayedDraft = emailDraft;
+			decryptedEmailDraft = detail.emailDraft ?? null;
+			decryptedEmailDraftSessionId = sessionId;
+		});
+		void warmArtifactBytes(data.artifacts, privateKey, () => cancelled);
 		return () => {
 			cancelled = true;
 		};
@@ -283,7 +190,8 @@
 
 	const sessionTitle = $derived(decryptedSession?.title ?? 'Encrypted delivery');
 	const sessionSummary = $derived(
-		decryptedSession?.summary ?? 'Unlock encryption to view this delivery.'
+		decryptedSession?.summary ??
+			($e2eePrivateKey ? null : 'Unlock encryption to view this delivery.')
 	);
 
 	const activityLines = $derived(
@@ -435,20 +343,6 @@
 		}
 	}
 
-	async function markSessionRead(id: string) {
-		try {
-			const res = await fetch(`/api/sessions/${id}`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ is_read: true })
-			});
-			if (!res.ok) throw new Error('Mark read failed');
-			await Promise.all([invalidate('inbox:sessions'), invalidate('inbox:session')]);
-		} catch (err) {
-			console.error('[sessions] mark read failed:', err);
-		}
-	}
-
 	async function previewArtifact(artifact: PageData['artifacts'][number]) {
 		if (!(await ensureUnlockedForEncrypted())) return;
 
@@ -595,6 +489,8 @@
 <div
 	class="min-h-full w-full bg-white transition-opacity duration-150 dark:bg-slate-950 sm:bg-transparent"
 	class:opacity-50={isSwitchingSession}
+	inert={isSwitchingSession}
+	aria-busy={isSwitchingSession}
 >
 	<div
 		class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-slate-100 bg-white px-2 dark:border-slate-800 dark:bg-slate-950 sm:hidden"
@@ -630,21 +526,25 @@
 		{/if}
 	</div>
 
-	{#if data.emailDraft}
-		<EmailDraftReviewPanel
-			emailDraft={data.emailDraft}
-			{activeEmailDraft}
-			{emailDraftNeedsUnlock}
-			cloudflareEmailConfigured={data.cloudflareEmailConfigured}
-			sessionId={data.session.id}
-			{darkMode}
-			e2eeConfigured={$e2eeConfig.configured}
-			onUnlock={ensureE2eeUnlocked}
-		/>
+	{#if data.emailDraft && decryptingDraft && !activeEmailDraft}
+		<p role="status" class="p-4 text-sm text-slate-500 dark:text-slate-400">Opening draft…</p>
+	{:else if data.emailDraft}
+		{#key data.session.id}
+			<EmailDraftReviewPanel
+				emailDraft={activeEmailDraft && displayedDraft ? displayedDraft : data.emailDraft}
+				{activeEmailDraft}
+				{emailDraftNeedsUnlock}
+				cloudflareEmailConfigured={data.cloudflareEmail.configured}
+				sessionId={data.session.id}
+				{darkMode}
+				e2eeConfigured={$e2eeConfig.configured}
+				onUnlock={ensureE2eeUnlocked}
+			/>
+		{/key}
 	{:else if data.spendRequest}
 		<SpendRequestReviewPanel
 			spendRequest={data.spendRequest}
-			stripeConfigured={data.stripeConfigured}
+			stripeConfigured={data.stripeCredentials.configured}
 			stripeTestMode={data.stripeCredentials?.testMode ?? false}
 			sessionId={data.session.id}
 			e2eeConfigured={$e2eeConfig.configured}

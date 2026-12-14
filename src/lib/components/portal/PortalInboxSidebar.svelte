@@ -14,11 +14,7 @@
 		type SidebarFilter,
 		type SidebarSessionIcon
 	} from '$lib/portal/sidebar-types';
-	import {
-		forgetSessionPrefetch,
-		prefetchSessionOnIntent,
-		warmSessionById
-	} from '$lib/session-prefetch';
+	import { forgetSessionPrefetch, prefetchSessionOnIntent } from '$lib/session-prefetch';
 	import Archive from '@lucide/svelte/icons/archive';
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
 	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
@@ -369,23 +365,22 @@
 		return decryptedSessions[session.id]?.summary ?? 'Unlock encryption to view this session.';
 	}
 
-	function beginSessionNavigation(id: string, event?: PointerEvent | MouseEvent) {
-		if (event && event.button !== 0) return;
-		if (activeSessionId === id) return;
-		pendingSessionId = id;
-		const session = sessions.find((entry) => entry.id === id);
-		if (session) {
-			const prefetchSession = {
-				id: session.id,
-				updated_at: session.updated_at,
-				email_draft_updated_at: emailDraftSummaries[session.id]?.updated_at ?? null
-			};
-			prefetchSessionOnIntent(prefetchSession, [session.id]);
-			const privateKey = $e2eePrivateKey;
-			if (privateKey) {
-				void warmSessionById(session.id, privateKey, { warmArtifactBytes: false });
-			}
-		}
+	let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function cancelHover() {
+		clearTimeout(hoverTimer);
+	}
+
+	function preloadSession(id: string) {
+		cancelHover();
+		if (selectionMode || activeSessionId === id || navigatingToSessionId) return;
+		void prefetchSessionOnIntent(id, $e2eePrivateKey);
+	}
+
+	function hoverSession(id: string, event: PointerEvent) {
+		if (event.pointerType !== 'mouse') return;
+		cancelHover();
+		hoverTimer = setTimeout(() => preloadSession(id), 65);
 	}
 
 	function confirmDeleteSession(id: string, event: MouseEvent) {
@@ -432,6 +427,7 @@
 	function startSessionPointer(id: string, event: PointerEvent) {
 		if (selectionMode) return;
 		if (event.button !== 0) return;
+		preloadSession(id);
 		sessionPointer = {
 			id,
 			x: event.clientX,
@@ -465,10 +461,7 @@
 
 		if (start.moved) {
 			suppressSessionClick(id);
-			return;
 		}
-
-		beginSessionNavigation(id, event);
 	}
 
 	function cancelSessionPointer() {
@@ -477,6 +470,8 @@
 		}
 		sessionPointer = null;
 	}
+
+	let clickSequence = 0;
 
 	async function handleSessionClick(id: string, event: MouseEvent) {
 		if (selectionMode) {
@@ -490,10 +485,16 @@
 				suppressedSessionClick = null;
 			} else if (suppressedSessionClick.id === id) {
 				suppressedSessionClick = null;
+				event.preventDefault();
 				return;
 			}
 		}
 
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
+		cancelHover();
+		const sequence = ++clickSequence;
+		pendingSessionId = id;
 		const session = sessions.find((entry) => entry.id === id);
 		const needsUnlock =
 			session && isEncryptedSession(session) && !$e2eePrivateKey && $e2eeConfig.configured;
@@ -501,6 +502,7 @@
 		if (needsUnlock) {
 			event.preventDefault();
 			const unlocked = await ensureE2eeUnlocked();
+			if (sequence !== clickSequence) return;
 			if (!unlocked) {
 				pendingSessionId = null;
 				return;
@@ -509,10 +511,7 @@
 				pendingSessionId = id;
 				await goto(`/portal/${id}`);
 			}
-			return;
 		}
-
-		beginSessionNavigation(id, event);
 	}
 
 	async function setSessionReadState(id: string, isRead: boolean, event: MouseEvent) {
@@ -757,7 +756,10 @@
 		};
 		updateDesktop();
 		desktopQuery.addEventListener('change', updateDesktop);
-		return () => desktopQuery.removeEventListener('change', updateDesktop);
+		return () => {
+			cancelHover();
+			desktopQuery.removeEventListener('change', updateDesktop);
+		};
 	});
 </script>
 
@@ -942,7 +944,7 @@
 					{@const isCurrent = activeSessionId === session.id}
 					{@const isPending =
 						activeSessionId !== session.id &&
-						(pendingSessionId === session.id || navigatingToSessionId === session.id)}
+						(pendingSessionId ?? navigatingToSessionId) === session.id}
 					{@const meta = sessionMeta(session)}
 					{@const title = meta.title}
 					{@const emailDraft = emailDraftSummaries[session.id]}
@@ -956,13 +958,16 @@
 							class="group relative rounded-[10px] border transition-colors {selectionMode &&
 							isSelected
 								? 'border-[#2563eb]/60 bg-[#eff6ff] dark:border-blue-400/50 dark:bg-blue-950/40'
-								: isCurrent || isPending
+								: (pendingSessionId ?? navigatingToSessionId ?? activeSessionId) === session.id
 									? 'border-[#2563eb]/35 bg-[#eff6ff] dark:border-blue-400/40 dark:bg-blue-950/40'
 									: 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:bg-slate-800/60'}"
 						>
 							<a
 								href="/portal/{session.id}"
-								data-sveltekit-preload-data="hover"
+								data-sveltekit-preload-data="off"
+								onpointerenter={(event) => hoverSession(session.id, event)}
+								onpointerleave={cancelHover}
+								onfocus={() => preloadSession(session.id)}
 								aria-current={isCurrent ? 'page' : undefined}
 								aria-busy={isPending}
 								onpointerdown={(event) => startSessionPointer(session.id, event)}
