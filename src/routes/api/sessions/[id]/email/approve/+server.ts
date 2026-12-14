@@ -5,7 +5,6 @@ import { getSession } from '$lib/server/db';
 import { routeJsonError } from '$lib/server/api-error';
 import {
 	getEmailDraftBySessionId,
-	getSessionDeliveryType,
 	parseEmailDraftApproveFields,
 	sendApprovedEmailDraft,
 	transitionEmailDraftStatus,
@@ -28,8 +27,7 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		return routeJsonError(locals, 404, 'Session not found');
 	}
 
-	const deliveryType = await getSessionDeliveryType(sessionId, userId);
-	if (deliveryType !== 'email_draft') {
+	if (session.delivery_type !== 'email_draft') {
 		return routeJsonError(locals, 404, 'Session is not an email draft');
 	}
 
@@ -39,6 +37,11 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 	}
 	if (!APPROVABLE_STATUSES.has(draft.status)) {
 		return json({ error: `Draft is already ${draft.status}` }, { status: 409 });
+	}
+
+	const expected = request.headers.get('if-match');
+	if (expected !== null && expected !== `"${draft.id}:${draft.revision}"`) {
+		return routeJsonError(locals, 412, 'Draft changed. Review it again before sending.');
 	}
 
 	let body: unknown;
@@ -70,12 +73,13 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		draftId: draft.id,
 		ownerUserId: userId,
 		expectedStatus: draft.status as 'pending' | 'failed',
+		expectedRevision: draft.revision,
 		nextStatus: 'approved',
 		reviewedAt: new Date(),
 		sendError: null
 	});
 	if (!approved) {
-		return routeJsonError(locals, 409, 'Draft is no longer pending');
+		return routeJsonError(locals, 409, 'Draft changed. Review it again before sending.');
 	}
 
 	try {
