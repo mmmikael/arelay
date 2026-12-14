@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { invalidate } from '$app/navigation';
+	import { beforeNavigate, invalidate } from '$app/navigation';
+	import { navigating } from '$app/stores';
+	import { onDestroy, untrack } from 'svelte';
 	import { encryptString } from '$lib/e2ee';
 	import { e2eeConfig } from '$lib/e2ee-store';
 	import { emailDraftAgentFields, emailDraftDisplayFields } from '$lib/email-draft-decrypt';
@@ -51,6 +53,21 @@
 		e2eeConfigured,
 		onUnlock
 	}: Props = $props();
+
+	// The parent keys this panel by session. Keep async actions bound to
+	// that identity even if the route changes while encryption is running.
+	const draftSessionId = untrack(() => sessionId);
+	let disposed = false;
+	beforeNavigate(({ to }) => {
+		if (to?.params?.sessionId === draftSessionId || !reviewSaveTimer) return;
+		clearTimeout(reviewSaveTimer);
+		reviewSaveTimer = undefined;
+		void persistReview();
+	});
+	onDestroy(() => {
+		disposed = true;
+		clearTimeout(reviewSaveTimer);
+	});
 
 	let emailActionBusy = $state(false);
 	let emailActionError = $state('');
@@ -110,7 +127,7 @@
 	}
 
 	$effect(() => {
-		const draftKey = `${sessionId}:${emailDraft.id}:${emailDraft.status}:${emailDraft.updated_at}`;
+		const draftKey = `${draftSessionId}:${emailDraft.id}:${emailDraft.status}:${new Date(emailDraft.updated_at).getTime()}`;
 
 		if (!activeEmailDraft) {
 			loadedDraftKey = '';
@@ -137,12 +154,20 @@
 			return;
 		}
 
-		const reviewOverlayRefreshed = draftKey === loadedDraftKey && reviewKey !== loadedReviewKey;
+		// A poll may return an earlier save while the next edit is still
+		// debouncing. Keep the editor and its timer intact for this draft.
+		const preserveEdits =
+			loadedDraftKey &&
+			canEditDraft &&
+			(editingBody ||
+				reviewSaveTimer ||
+				reviewSaveStatus === 'saving' ||
+				reviewSaveStatus === 'error');
 
 		loadedDraftKey = draftKey;
 		loadedReviewKey = reviewKey;
 
-		if (reviewOverlayRefreshed && editingBody) {
+		if (preserveEdits) {
 			const agent = emailDraftAgentFields(activeEmailDraft);
 			if (activeEmailDraft.review) {
 				const reviewBundle = mergeEmailDraftBundle(agent, activeEmailDraft.review);
@@ -230,7 +255,7 @@
 
 		try {
 			await persistEmailDraftReview({
-				sessionId,
+				sessionId: draftSessionId,
 				payload,
 				publicKeyJwk,
 				encryptString
@@ -238,7 +263,8 @@
 
 			lastPersistedReview = payload;
 			reviewSaveStatus = 'saved';
-			await invalidate('inbox:session');
+			// The inbox poll picks up the saved version. Reloading now can
+			// cancel navigation or replace edits made during this request.
 			return true;
 		} catch (err) {
 			reviewSaveStatus = 'error';
@@ -316,6 +342,7 @@
 				}
 			}
 
+			if (disposed) return;
 			const sentBundle = buildSentEmailBundle(editableBundle, editableHtml);
 			const init = await buildApproveRequestInit({
 				sentBundle,
@@ -324,10 +351,11 @@
 				publicKeyJwk: $e2eeConfig.publicKeyJwk,
 				encryptString
 			});
-			const res = await fetch(`/api/sessions/${sessionId}/email/approve`, init);
+			const res = await fetch(`/api/sessions/${draftSessionId}/email/approve`, init);
 			const result = await res.json();
 			if (!res.ok) throw new Error(result.error || 'Could not approve email');
-			await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
+			if (!disposed && !$navigating)
+				await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
 		} catch (err) {
 			emailActionError = err instanceof Error ? err.message : 'Could not approve email';
 		} finally {
@@ -341,10 +369,11 @@
 		emailActionBusy = true;
 		emailActionError = '';
 		try {
-			const res = await fetch(`/api/sessions/${sessionId}/email/reject`, { method: 'POST' });
+			const res = await fetch(`/api/sessions/${draftSessionId}/email/reject`, { method: 'POST' });
 			const result = await res.json();
 			if (!res.ok) throw new Error(result.error || 'Could not reject email');
-			await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
+			if (!disposed && !$navigating)
+				await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
 		} catch (err) {
 			emailActionError = err instanceof Error ? err.message : 'Could not reject email';
 		} finally {

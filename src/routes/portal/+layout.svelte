@@ -8,20 +8,12 @@
 	import PortalInboxSidebar from '$lib/components/portal/PortalInboxSidebar.svelte';
 	import PortalShellHeader from '$lib/components/portal/PortalShellHeader.svelte';
 	import { INBOX_POLL_INVALIDATIONS } from '$lib/portal/inbox-poll-invalidations';
-	import { SESSION_UPDATED_AT_LOOKUP_KEY, type SessionUpdatedAtLookup } from '$lib/portal-context';
 	import {
 		loadSidebarSessionTitles,
 		type SidebarSessionMeta
 	} from '$lib/portal/inbox-sidebar-titles';
-	import {
-		markSessionPrefetched,
-		prefetchSessionPages,
-		resetSessionPrefetch,
-		toPrefetchSessions,
-		warmPrefetchedSessions,
-		warmSessionById
-	} from '$lib/session-prefetch';
-	import { onMount, setContext, untrack } from 'svelte';
+	import { resetSessionPrefetch } from '$lib/session-prefetch';
+	import { onMount, untrack } from 'svelte';
 	import type { LayoutData } from './$types';
 
 	const POLL_MS = 5000;
@@ -34,6 +26,7 @@
 
 	let e2eeShell: PortalE2eeShell | undefined = $state();
 	let handleShieldClick = $state<() => void | Promise<void>>(() => {});
+	let detailPane: HTMLElement;
 	let pendingSessionId = $state<string | null>(null);
 	let visibleSessionIds = $state<string[]>([]);
 	let decryptedSessions = $state<Record<string, SidebarSessionMeta>>({});
@@ -48,8 +41,8 @@
 		const sessionId = pathname.slice('/portal/'.length).split('/')[0];
 		return sessionId || null;
 	});
-	const unreadCount = $derived(data.sessions.filter((session) => !session.is_read).length);
-	const prefetchSessions = $derived(toPrefetchSessions(data.sessions, data.emailDraftSummaries));
+	let sidebarSessions = $derived(data.sessions);
+	const unreadCount = $derived(sidebarSessions.filter((session) => !session.is_read).length);
 	// Navigation targets first, then whatever the sidebar reports as visible.
 	const prioritySessionIds = $derived.by(() => {
 		const ids = new Set<string>();
@@ -63,10 +56,6 @@
 		return [...ids];
 	});
 
-	const sessionUpdatedAtLookup: SessionUpdatedAtLookup = (sessionId) =>
-		data.sessions.find((entry) => entry.id === sessionId)?.updated_at;
-	setContext(SESSION_UPDATED_AT_LOOKUP_KEY, sessionUpdatedAtLookup);
-
 	async function logout() {
 		await fetch('/api/logout', { method: 'POST' });
 		clearE2eePasskeyHint();
@@ -76,12 +65,35 @@
 		goto('/', { replaceState: true });
 	}
 
-	afterNavigate(({ to }) => {
+	// A route invalidation can cancel a newer navigation. Apply read receipts
+	// locally and let the version poll reconcile the list with the server.
+	const markingRead = new Set<string>();
+	async function markSessionRead(id: string) {
+		if (markingRead.has(id)) return;
+		markingRead.add(id);
+		try {
+			const res = await fetch(`/api/sessions/${id}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ is_read: true })
+			});
+			if (!res.ok) throw new Error('Mark read failed');
+			sidebarSessions = sidebarSessions.map((row) =>
+				row.id === id ? { ...row, is_read: true } : row
+			);
+		} catch (err) {
+			console.error('[sessions] mark read failed:', err);
+		} finally {
+			markingRead.delete(id);
+		}
+	}
+
+	afterNavigate(({ from, to }) => {
 		pendingSessionId = null;
-		const sessionId = to?.params?.sessionId;
-		if (typeof sessionId === 'string') {
-			const session = data.sessions.find((entry) => entry.id === sessionId);
-			markSessionPrefetched(sessionId, session?.updated_at);
+		const id = to?.params?.sessionId;
+		if (id && id !== from?.params?.sessionId && detailPane) detailPane.scrollTop = 0;
+		if (id && sidebarSessions.find((session) => session.id === id)?.is_read === false) {
+			void markSessionRead(id);
 		}
 	});
 
@@ -105,10 +117,6 @@
 	});
 
 	$effect(() => {
-		void prefetchSessionPages(prefetchSessions, prioritySessionIds);
-	});
-
-	$effect(() => {
 		const privateKey = $e2eePrivateKey;
 		const sessions = data.sessions;
 		const emailDraftSummaries = data.emailDraftSummaries;
@@ -124,9 +132,6 @@
 			...prioritySessionIds,
 			...sessions.slice(0, INITIAL_DECRYPT_PRIORITY_COUNT).map((session) => session.id)
 		]);
-		// Local accumulator: the callback must not read `decryptedSessions`,
-		// or cached (synchronous) entries make this effect depend on its own output.
-		const progressive = untrack(() => ({ ...decryptedSessions }));
 		let cancelled = false;
 
 		void (async () => {
@@ -138,8 +143,7 @@
 				isCancelled: () => cancelled,
 				onSessionDecrypted: (sessionId, meta) => {
 					if (cancelled) return;
-					progressive[sessionId] = meta;
-					decryptedSessions = { ...progressive };
+					decryptedSessions[sessionId] = meta;
 				}
 			});
 			if (!cancelled) decryptedSessions = next;
@@ -148,23 +152,6 @@
 		return () => {
 			cancelled = true;
 		};
-	});
-
-	// Tracks priorities live (unlike the decrypt snapshot above) so scrolling
-	// re-prioritizes metadata warming; warmed/in-flight guards keep re-runs cheap.
-	$effect(() => {
-		const privateKey = $e2eePrivateKey;
-		if (!privateKey) return;
-		void warmPrefetchedSessions(privateKey, prefetchSessions, prioritySessionIds, {
-			warmArtifactBytes: false
-		});
-	});
-
-	$effect(() => {
-		const privateKey = $e2eePrivateKey;
-		const sessionId = activeSessionId;
-		if (!privateKey || !sessionId) return;
-		void warmSessionById(sessionId, privateKey, { warmArtifactBytes: true });
 	});
 
 	// Baseline for the poll; kept in sync with layout reloads so a refetch
@@ -190,7 +177,7 @@
 				const body = (await response.json()) as { version?: string };
 				pollFailures = 0;
 				const version = body.version ?? '';
-				if (version === lastInboxVersion) return;
+				if (stopped || $navigating || pendingSessionId || version === lastInboxVersion) return;
 				// Refresh the sidebar list AND the open session detail. The inbox
 				// version also bumps when the active session's own content changes,
 				// so without `inbox:session` the right panel keeps showing stale
@@ -270,7 +257,7 @@
 
 		<div class="relative flex min-h-0 flex-1 overflow-hidden">
 			<PortalInboxSidebar
-				sessions={data.sessions}
+				sessions={sidebarSessions}
 				emailDraftSummaries={data.emailDraftSummaries}
 				spendRequestSummaries={data.spendRequestSummaries}
 				{decryptedSessions}
@@ -282,6 +269,7 @@
 			/>
 
 			<main
+				bind:this={detailPane}
 				class="min-w-0 overflow-y-auto bg-slate-50 dark:bg-slate-950 {showMobileDetail
 					? 'flex-1'
 					: 'hidden sm:block sm:flex-1'} sm:p-6"

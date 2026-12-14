@@ -53,9 +53,11 @@ export function sessionDetailCacheKey(
 }
 
 export function sessionDetailCacheVersion(key: SessionDetailCacheKey): string {
-	const sessionPart = String(key.sessionUpdatedAt);
+	// Date.toString() drops milliseconds, which can alias consecutive draft edits.
+	const timestamp = (value: string | Date) => (value instanceof Date ? value.toISOString() : value);
+	const sessionPart = timestamp(key.sessionUpdatedAt);
 	if (key.emailDraftUpdatedAt == null) return sessionPart;
-	return `${sessionPart}|draft:${String(key.emailDraftUpdatedAt)}`;
+	return `${sessionPart}|draft:${timestamp(key.emailDraftUpdatedAt)}`;
 }
 
 function removeArtifactPlaintextEntry(artifactId: string): void {
