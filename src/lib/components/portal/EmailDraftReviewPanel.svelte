@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { beforeNavigate, invalidate } from '$app/navigation';
 	import { navigating } from '$app/stores';
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
+	import { registerDraftEditor, queueDraftSave } from '$lib/email-draft-save-queue';
 	import { encryptString } from '$lib/e2ee';
 	import { e2eeConfig } from '$lib/e2ee-store';
 	import { emailDraftAgentFields, emailDraftDisplayFields } from '$lib/email-draft-decrypt';
@@ -233,10 +234,24 @@
 		return reviewPayloadNeeded(agentBundle, editableBundle, bundleMatchesAgent);
 	}
 
+	onMount(() =>
+		registerDraftEditor(draftSessionId, () => {
+			if (emailActionBusy) throw new Error('Another action is already in progress.');
+			if (!reviewSaveTimer && reviewSaveStatus !== 'error') return;
+			clearTimeout(reviewSaveTimer);
+			reviewSaveTimer = undefined;
+			return persistReview();
+		})
+	);
+
 	async function persistReview(): Promise<boolean> {
 		if (!canEditDraft || !activeEmailDraft || !agentBundle) return false;
 
 		const payload = reviewPayloadForSave();
+		return queueDraftSave(draftSessionId, () => saveReview(payload));
+	}
+
+	async function saveReview(payload: EmailDraftBundle | null): Promise<boolean> {
 		const unchanged =
 			payload === null
 				? lastPersistedReview === null

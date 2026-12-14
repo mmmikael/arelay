@@ -203,13 +203,16 @@ export async function createEmailDraft(input: {
 	return createEncryptedEmailDraft(input);
 }
 
+// Preserve PostgreSQL's sub-millisecond precision for conditional approval.
+type VersionedDraft = EmailDraftRecord & { revision: string };
+
 export async function getEmailDraftBySessionId(
 	sessionId: string,
 	ownerUserId: string
-): Promise<EmailDraftRecord | null> {
+): Promise<VersionedDraft | null> {
 	const db = getDb();
-	const rows = await db<EmailDraftRecord[]>`
-		SELECT *
+	const rows = await db<VersionedDraft[]>`
+		SELECT *, extract(epoch FROM updated_at)::text AS revision
 		FROM email_drafts
 		WHERE session_id = ${sessionId} AND owner_user_id = ${ownerUserId}
 		LIMIT 1
@@ -235,6 +238,7 @@ export async function transitionEmailDraftStatus(input: {
 	draftId: string;
 	ownerUserId: string;
 	expectedStatus: EmailDraftStatus;
+	expectedRevision?: string;
 	nextStatus: EmailDraftStatus;
 	reviewedAt?: Date | null;
 	sentAt?: Date | null;
@@ -252,6 +256,7 @@ export async function transitionEmailDraftStatus(input: {
 		WHERE id = ${input.draftId}
 			AND owner_user_id = ${input.ownerUserId}
 			AND status = ${input.expectedStatus}
+			${input.expectedRevision ? db`AND extract(epoch FROM updated_at)::text = ${input.expectedRevision}` : db``}
 		RETURNING *
 	`;
 	return rows[0] ?? null;

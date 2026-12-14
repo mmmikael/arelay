@@ -12,6 +12,23 @@ import {
 
 const REVIEWABLE_STATUSES = new Set(['pending', 'failed']);
 
+export const GET: RequestHandler = async ({ locals, params }) => {
+	requirePlugin(EMAIL_REVIEW_RELAY_PLUGIN_ID);
+
+	const draft = await getEmailDraftBySessionId(params.id, locals.user!.id);
+	if (!draft) return routeJsonError(locals, 404, 'Email draft not found');
+	if (!REVIEWABLE_STATUSES.has(draft.status)) {
+		return json({ error: `Draft is already ${draft.status}` }, { status: 409 });
+	}
+
+	return json(
+		{ draft },
+		{
+			headers: { 'Cache-Control': 'private, no-store', ETag: `"${draft.id}:${draft.revision}"` }
+		}
+	);
+};
+
 export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	requirePlugin(EMAIL_REVIEW_RELAY_PLUGIN_ID);
 

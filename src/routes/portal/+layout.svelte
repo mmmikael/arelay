@@ -259,6 +259,7 @@
 			<PortalInboxSidebar
 				sessions={sidebarSessions}
 				emailDraftSummaries={data.emailDraftSummaries}
+				cloudflareEmailConfigured={data.cloudflareEmail.configured}
 				spendRequestSummaries={data.spendRequestSummaries}
 				{decryptedSessions}
 				{activeSessionId}

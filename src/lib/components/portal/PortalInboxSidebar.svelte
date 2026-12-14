@@ -1,4 +1,6 @@
 <script lang="ts">
+	import BulkEmailApproval from './BulkEmailApproval.svelte';
+	import { approvableDraftIds } from '$lib/bulk-email-approval';
 	import { goto, invalidate } from '$app/navigation';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
@@ -88,6 +90,7 @@
 	let {
 		sessions,
 		emailDraftSummaries,
+		cloudflareEmailConfigured = false,
 		spendRequestSummaries = {},
 		decryptedSessions,
 		activeSessionId,
@@ -97,6 +100,7 @@
 		visibleSessionIds = $bindable<string[]>([])
 	}: {
 		sessions: SessionRow[];
+		cloudflareEmailConfigured?: boolean;
 		emailDraftSummaries: Record<string, EmailDraftSummary | undefined>;
 		spendRequestSummaries?: Record<string, SpendRequestSummary | undefined>;
 		decryptedSessions: Record<string, SidebarDecryptedMeta>;
@@ -416,6 +420,28 @@
 		} else {
 			selectedIds = new Set(filteredSessions.map((session) => session.id));
 		}
+	}
+
+	const draftIds = $derived(approvableDraftIds(selectedIds, emailDraftSummaries));
+	let batch = $state<{ targets: { id: string; title: string }[]; skipped: number } | null>(null);
+
+	async function reviewSelected() {
+		if (batch || !cloudflareEmailConfigured || !draftIds.length) return;
+		if (!$e2eePrivateKey && !(await ensureE2eeUnlocked())) return;
+		if (!$e2eeConfig.publicKeyJwk || !draftIds.length) return;
+		batch = {
+			targets: draftIds.map((id) => ({ id, title: decryptedSessions[id]?.title ?? 'Email draft' })),
+			skipped: selectedIds.size - draftIds.length
+		};
+	}
+
+	function finishBatch(sent: string[]) {
+		batch = null;
+		if (!sent.length) return;
+		const remaining = new Set(selectedIds);
+		for (const id of sent) remaining.delete(id);
+		selectedIds = remaining;
+		if (!remaining.size) exitSelectionMode();
 	}
 
 	function confirmDeleteSelected() {
@@ -881,7 +907,7 @@
 		</div>
 
 		{#if availableSessions.length > 0 && selectionMode}
-			<div class="mt-3 flex min-h-[28px] items-center justify-between gap-2">
+			<div class="mt-3 flex min-h-[28px] flex-wrap items-center justify-between gap-2">
 				<div class="flex min-w-0 items-center gap-2 text-[13px]">
 					<span class="shrink-0 whitespace-nowrap font-medium text-slate-700 dark:text-slate-200">
 						{selectedIds.size} selected
@@ -927,6 +953,24 @@
 					</button>
 				</div>
 			</div>
+			{#if draftIds.length}
+				<button
+					type="button"
+					onclick={reviewSelected}
+					disabled={!cloudflareEmailConfigured ||
+						(!$e2eeConfig.publicKeyJwk && Boolean($e2eePrivateKey))}
+					class="mt-2 w-full rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+				>
+					Review and approve {draftIds.length}
+					{draftIds.length === 1 ? 'draft' : 'drafts'}
+				</button>
+				{#if !cloudflareEmailConfigured}
+					<p class="mt-1 text-xs text-slate-500">
+						Configure Cloudflare Email in <a class="underline" href="/portal/account">Account</a> to send
+						drafts.
+					</p>
+				{/if}
+			{/if}
 		{/if}
 	</div>
 
@@ -1207,3 +1251,7 @@
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
+
+{#if batch}
+	<BulkEmailApproval targets={batch.targets} skipped={batch.skipped} onclose={finishBatch} />
+{/if}
