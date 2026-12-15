@@ -39,11 +39,6 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		return json({ error: `Draft is already ${draft.status}` }, { status: 409 });
 	}
 
-	const expected = request.headers.get('if-match');
-	if (expected !== null && expected !== `"${draft.id}:${draft.revision}"`) {
-		return routeJsonError(locals, 412, 'Draft changed. Review it again before sending.');
-	}
-
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -53,6 +48,20 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 			{ status: 400 }
 		);
 	}
+	const currentVersion = `${draft.id}:${draft.revision}`;
+	// Older tabs echo the review ETag, which a proxy may have marked weak.
+	// In either format require the exact draft ID and full database revision.
+	const legacyVersion = request.headers.get('if-match')?.replace(/^W\//, '');
+	if (
+		(body &&
+			typeof body === 'object' &&
+			'reviewVersion' in body &&
+			body.reviewVersion !== currentVersion) ||
+		(legacyVersion !== undefined && legacyVersion !== `"${currentVersion}"`)
+	) {
+		return routeJsonError(locals, 412, 'Draft changed. Review it again before sending.');
+	}
+
 	const parsed = parseEmailDraftApproveFields(body);
 	if (!parsed.ok) {
 		return routeJsonError(locals, 400, parsed.error);

@@ -21,10 +21,13 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		return json({ error: `Draft is already ${draft.status}` }, { status: 409 });
 	}
 
+	// Compression can rewrite HTTP validators. Carry the exact version in
+	// JSON and retain the header for tabs running the previous client.
+	const reviewVersion = `${draft.id}:${draft.revision}`;
 	return json(
-		{ draft },
+		{ draft, reviewVersion },
 		{
-			headers: { 'Cache-Control': 'private, no-store', ETag: `"${draft.id}:${draft.revision}"` }
+			headers: { 'Cache-Control': 'private, no-store', ETag: `"${reviewVersion}"` }
 		}
 	);
 };
