@@ -44,7 +44,6 @@
 	const SIDEBAR_MAX_WIDTH = 560;
 	const SIDEBAR_DEFAULT_WIDTH = 380;
 	const TAP_MOVE_THRESHOLD = 10;
-	const CLICK_SUPPRESS_MS = 450;
 
 	type SessionRow = {
 		id: string;
@@ -69,14 +68,10 @@
 
 	type SessionPointer = {
 		id: string;
+		pointerId: number;
 		x: number;
 		y: number;
 		moved: boolean;
-	};
-
-	type SuppressedSessionClick = {
-		id: string;
-		until: number;
 	};
 
 	const FILTER_OPTIONS: { id: SidebarFilter; label: string; icon?: 'mail' }[] = [
@@ -123,8 +118,7 @@
 	let selectionMode = $state(false);
 	let selectedIds = $state<Set<string>>(new Set());
 	let markingReadSessionId = $state<string | null>(null);
-	let sessionPointer = $state<SessionPointer | null>(null);
-	let suppressedSessionClick = $state<SuppressedSessionClick | null>(null);
+	let sessionPointer: SessionPointer | null = null;
 	let sidebarCollapsed = $state(false);
 	let sidebarWidth = $state(SIDEBAR_DEFAULT_WIDTH);
 	let isResizing = $state(false);
@@ -451,11 +445,11 @@
 	}
 
 	function startSessionPointer(id: string, event: PointerEvent) {
-		if (selectionMode) return;
-		if (event.button !== 0) return;
+		if (!event.isPrimary || event.button !== 0) return;
 		preloadSession(id);
 		sessionPointer = {
 			id,
+			pointerId: event.pointerId,
 			x: event.clientX,
 			y: event.clientY,
 			moved: false
@@ -463,57 +457,35 @@
 	}
 
 	function moveSessionPointer(event: PointerEvent) {
-		if (!sessionPointer) return;
-
-		const moved =
+		if (!sessionPointer || sessionPointer.pointerId !== event.pointerId) return;
+		if (
 			Math.abs(event.clientX - sessionPointer.x) > TAP_MOVE_THRESHOLD ||
-			Math.abs(event.clientY - sessionPointer.y) > TAP_MOVE_THRESHOLD;
-		if (moved && !sessionPointer.moved) {
-			sessionPointer = { ...sessionPointer, moved: true };
+			Math.abs(event.clientY - sessionPointer.y) > TAP_MOVE_THRESHOLD
+		) {
+			sessionPointer.moved = true;
 		}
 	}
 
-	function suppressSessionClick(id: string) {
-		suppressedSessionClick = { id, until: Date.now() + CLICK_SUPPRESS_MS };
-	}
-
-	function finishSessionPointer(id: string, event: PointerEvent) {
-		if (selectionMode) return;
-		if (event.button !== 0) return;
-
-		const start = sessionPointer;
-		sessionPointer = null;
-		if (!start || start.id !== id) return;
-
-		if (start.moved) {
-			suppressSessionClick(id);
-		}
-	}
-
-	function cancelSessionPointer() {
-		if (sessionPointer?.moved) {
-			suppressSessionClick(sessionPointer.id);
-		}
-		sessionPointer = null;
+	function cancelSessionPointer(event: PointerEvent) {
+		if (sessionPointer?.pointerId === event.pointerId) sessionPointer = null;
 	}
 
 	let clickSequence = 0;
 
 	async function handleSessionClick(id: string, event: MouseEvent) {
+		// A new pointerdown always starts a fresh gesture. Keyboard activation
+		// has no pointerdown and must not inherit a previous drag.
+		const start = sessionPointer;
+		sessionPointer = null;
+		if (event.detail !== 0 && start?.id === id && start.moved) {
+			event.preventDefault();
+			return;
+		}
+
 		if (selectionMode) {
 			event.preventDefault();
 			toggleSessionSelected(id);
 			return;
-		}
-
-		if (suppressedSessionClick) {
-			if (suppressedSessionClick.until < Date.now()) {
-				suppressedSessionClick = null;
-			} else if (suppressedSessionClick.id === id) {
-				suppressedSessionClick = null;
-				event.preventDefault();
-				return;
-			}
 		}
 
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -1008,6 +980,7 @@
 						>
 							<a
 								href="/portal/{session.id}"
+								draggable="false"
 								data-sveltekit-preload-data="off"
 								onpointerenter={(event) => hoverSession(session.id, event)}
 								onpointerleave={cancelHover}
@@ -1016,10 +989,10 @@
 								aria-busy={isPending}
 								onpointerdown={(event) => startSessionPointer(session.id, event)}
 								onpointermove={moveSessionPointer}
-								onpointerup={(event) => finishSessionPointer(session.id, event)}
+								onpointerup={moveSessionPointer}
 								onpointercancel={cancelSessionPointer}
 								onclick={(event) => handleSessionClick(session.id, event)}
-								class="flex items-start gap-3 px-3 py-2.5 pr-10 text-left"
+								class="flex select-none items-start gap-3 px-3 py-2.5 pr-10 text-left [-webkit-user-drag:none]"
 							>
 								{#if selectionMode}
 									<span
