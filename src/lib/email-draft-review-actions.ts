@@ -84,6 +84,7 @@ export function buildSentEmailBundle(
 export async function buildApproveRequestInit(input: {
 	sentBundle: EmailDraftBundle & { attachments?: EmailInlineAttachment[] };
 	plainText?: string | null;
+	reviewVersion?: string;
 	encryptionVersion: string;
 	publicKeyJwk: RecipientPublicKey | null;
 	encryptString: EncryptStringFn;
@@ -94,6 +95,7 @@ export async function buildApproveRequestInit(input: {
 	}
 
 	const payload: Record<string, unknown> = {
+		reviewVersion: input.reviewVersion,
 		to: input.sentBundle.to,
 		cc: input.sentBundle.cc.length ? input.sentBundle.cc : undefined,
 		bcc: input.sentBundle.bcc.length ? input.sentBundle.bcc : undefined,

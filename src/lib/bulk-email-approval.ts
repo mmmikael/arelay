@@ -17,7 +17,7 @@ export function approvableDraftIds(
 
 export type PreparedEmail = {
 	id: string;
-	etag: string;
+	reviewVersion: string;
 	retry: boolean;
 	bundle: EmailDraftBundle;
 	text: string | null;
@@ -30,13 +30,14 @@ export async function prepareEmail(
 ): Promise<PreparedEmail> {
 	await flushDraftEdits(id);
 	const res = await fetch(`/api/sessions/${id}/email/review`, { signal, cache: 'no-store' });
-	const result: { draft?: EmailDraftRecord; error?: string } = await res.json();
-	const draft = result.draft;
-	const etag = res.headers.get('etag');
+	const result: { draft?: EmailDraftRecord; reviewVersion?: string; error?: string } =
+		await res.json();
+	const { draft, reviewVersion } = result;
 	if (
 		!res.ok ||
 		!draft ||
-		!etag ||
+		typeof reviewVersion !== 'string' ||
+		!reviewVersion ||
 		draft.session_id !== id ||
 		(draft.status !== 'pending' && draft.status !== 'failed')
 	) {
@@ -50,25 +51,22 @@ export async function prepareEmail(
 	if (![bundle.to, bundle.from_email, bundle.subject, bundle.html].every((value) => value.trim())) {
 		throw new Error('Open this draft to fill in missing fields.');
 	}
-	return { id, etag, retry: draft.status === 'failed', bundle, text: fields.text };
+	return { id, reviewVersion, retry: draft.status === 'failed', bundle, text: fields.text };
 }
 
 export async function sendPreparedEmail(email: PreparedEmail, publicKeyJwk: JsonWebKey) {
 	const init = await buildApproveRequestInit({
 		sentBundle: buildSentEmailBundle(email.bundle, email.bundle.html),
 		plainText: email.text,
+		reviewVersion: email.reviewVersion,
 		encryptionVersion: 'e2ee-v1',
 		publicKeyJwk,
 		encryptString
 	});
-	const headers = new Headers(init.headers);
-	headers.set('If-Match', email.etag);
 	const unknown = 'Delivery unconfirmed. Check the session before retrying.';
-	const res = await fetch(`/api/sessions/${email.id}/email/approve`, { ...init, headers }).catch(
-		() => {
-			throw new Error(unknown);
-		}
-	);
+	const res = await fetch(`/api/sessions/${email.id}/email/approve`, init).catch(() => {
+		throw new Error(unknown);
+	});
 	const result = await res.json().catch(() => null);
 	if (!res.ok || result?.draft?.status !== 'sent') throw new Error(result?.error || unknown);
 }

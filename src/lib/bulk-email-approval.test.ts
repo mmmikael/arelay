@@ -51,7 +51,12 @@ describe('bulk email approval', () => {
 		};
 		const request = vi
 			.fn()
-			.mockResolvedValueOnce(Response.json({ draft }, { headers: { etag: '"a:1"' } }))
+			.mockResolvedValueOnce(
+				Response.json(
+					{ draft, reviewVersion: 'a:1.000123' },
+					{ headers: { etag: 'W/"rewritten"' } }
+				)
+			)
 			.mockResolvedValueOnce(Response.json({ draft: { status: 'sent' } }));
 		vi.stubGlobal('fetch', request);
 		const email = await prepareEmail('a', keys.privateKey, new AbortController().signal);
@@ -62,9 +67,10 @@ describe('bulk email approval', () => {
 		await sendPreparedEmail(email, jwk);
 		const [url, init] = request.mock.calls[1];
 		expect(url).toBe('/api/sessions/a/email/approve');
-		expect(init.headers.get('If-Match')).toBe('"a:1"');
+		expect(new Headers(init.headers).has('If-Match')).toBe(false);
 		const body = JSON.parse(init.body);
 		expect(body).toMatchObject({
+			reviewVersion: 'a:1.000123',
 			to: edited.to,
 			cc: edited.cc,
 			bcc: edited.bcc,
@@ -72,6 +78,15 @@ describe('bulk email approval', () => {
 		});
 		expect(JSON.parse(await decryptString(body.encrypted_sent, keys.privateKey))).toMatchObject(
 			edited
+		);
+	});
+
+	it('refuses to prepare a bulk send without the reviewed version', async () => {
+		vi.stubGlobal('fetch', async () =>
+			Response.json({ draft: { session_id: 'a', status: 'pending' } })
+		);
+		await expect(prepareEmail('a', {} as CryptoKey, new AbortController().signal)).rejects.toThrow(
+			'no longer available'
 		);
 	});
 
