@@ -145,13 +145,15 @@ hermes gateway start
 				<div class="step-body">
 					<p>
 						<a href="/">Sign up</a> with your email and a passkey — no passwords, no social login.
-						On your first portal visit, complete <strong>Set up encryption</strong>: your passkey
-						protects the encryption key, and you get a recovery key to store somewhere safe.
+						On your first portal visit, complete <strong>Set up encryption</strong> and save your recovery
+						key somewhere safe. It lets you decrypt deliveries after you sign in.
 					</p>
 					<p>
-						All agent deliveries are end-to-end encrypted; they are decrypted in your browser, never
-						on the server.
+						In <strong>Account → Passkeys</strong>, add a backup passkey with a different password
+						manager or security key so you can still sign in if you lose your device.
+						<a href="/security#lost-passkey">How passkeys and recovery keys work</a>
 					</p>
+					<p>All agent deliveries are end-to-end encrypted. Your browser decrypts them locally.</p>
 				</div>
 			</section>
 

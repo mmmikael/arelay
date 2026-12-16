@@ -4,6 +4,8 @@
 	import { decryptString, encryptString, type EncryptedEnvelope } from '$lib/e2ee';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { isUmamiOptedOut, setUmamiOptOut } from '$lib/umami-opt-out';
+	import AddPasskey from '$lib/components/portal/AddPasskey.svelte';
+	import PasskeyWarning from '$lib/components/portal/PasskeyWarning.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
@@ -133,8 +135,8 @@
 	}
 
 	function passkeyTitle(passkey: LayoutData['passkeys'][number], index: number): string {
-		if (passkey.backedUp || passkey.deviceType === 'multiDevice')
-			return `Synced passkey ${index + 1}`;
+		if (passkey.backedUp) return `Synced passkey ${index + 1}`;
+		if (passkey.deviceType === 'multiDevice') return `Passkey ${index + 1}`;
 		if (passkey.transports?.includes('internal')) return `Device passkey ${index + 1}`;
 		return `Security key ${index + 1}`;
 	}
@@ -152,7 +154,11 @@
 
 	function passkeySubtitle(passkey: LayoutData['passkeys'][number]): string {
 		const parts = [
-			passkey.backedUp || passkey.deviceType === 'multiDevice' ? 'Synced' : 'Device-bound',
+			passkey.backedUp
+				? 'Backed up'
+				: passkey.deviceType === 'singleDevice'
+					? 'Device-bound'
+					: 'Backup unconfirmed',
 			passkey.transports?.length ? passkey.transports.map(formatTransport).join(', ') : null
 		].filter(Boolean);
 		return parts.join(' · ');
@@ -581,8 +587,10 @@
 				<div class="min-w-0 flex-1">
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Passkeys</h2>
 					<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-						Your passkey signs you in. Encryption may use the same passkey or a separate one.
+						Any listed passkey can sign you in. After signing in with a backup, use your encryption
+						passkey or recovery key to read encrypted deliveries.
 					</p>
+					<PasskeyWarning passkeys={data.passkeys} />
 					<div class="mt-3 space-y-2">
 						{#each data.passkeys as passkey, index (passkey.id)}
 							<div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
@@ -612,6 +620,7 @@
 							</div>
 						{/each}
 					</div>
+					<AddPasskey />
 				</div>
 			</div>
 		</section>

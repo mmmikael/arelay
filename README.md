@@ -188,7 +188,9 @@ API details and self-host setup: [Plugins](#plugins).
 - Artifact preview and download (text, Markdown, HTML, PDF, images)
 - Sandboxed HTML/Markdown preview (external links and media stripped)
 - End-to-end encrypted deliveries only
-- Passkey sign-in (one passkey per account)
+- Passkey sign-in with optional backups. In **Account → Passkeys**, verify an existing passkey
+  and add another from a different provider or security key. Losing all passkeys permanently
+  locks you out. Keep your recovery key safe to decrypt deliveries after signing in with a backup.
 - Named agent API tokens with per-token revoke
 - Storage limits: 25 MB per artifact, 500 MB per account
 

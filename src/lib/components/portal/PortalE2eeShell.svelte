@@ -20,6 +20,7 @@
 	import { loadE2eeConfigState, persistMigratedPasskeyPrivateKey } from '$lib/e2ee-config-client';
 	import { saveE2eePasskeyHint } from '$lib/e2ee-passkey-hint';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
+	import PasskeyWarning from './PasskeyWarning.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import {
 		ENSURE_E2EE_UNLOCK_KEY,
@@ -31,6 +32,8 @@
 	type PasskeySummary = {
 		id: string;
 		isCurrent: boolean;
+		backedUp: boolean;
+		deviceType: string | null;
 	};
 
 	let {
@@ -91,13 +94,21 @@
 		}
 	}
 
+	// A backup login may mean the original device is gone. Offer recovery
+	// immediately while keeping the original passkey available in the dialog.
+	const signedInWithBackup = $derived(
+		passkeys.some(
+			(key) => !key.isCurrent && key.id === $e2eeConfig.passkeyEncryptedPrivateKey?.credentialId
+		)
+	);
+
 	async function attemptAutoE2eeUnlock(): Promise<void> {
 		if (e2eeBusy || $e2eePrivateKey || !$e2eeConfig.configured || e2eeAutoUnlockAttempted) {
 			return;
 		}
 
 		e2eeAutoUnlockAttempted = true;
-		if ($e2eeConfig.passkeyEncryptedPrivateKey) {
+		if (!signedInWithBackup && $e2eeConfig.passkeyEncryptedPrivateKey) {
 			const unlocked = await unlockWithPasskeySilent();
 			if (unlocked) return;
 		}
@@ -105,7 +116,7 @@
 
 	async function handleShieldClick() {
 		if ($e2eePrivateKey) return;
-		if ($e2eeConfig.configured && $e2eeConfig.passkeyEncryptedPrivateKey) {
+		if (!signedInWithBackup && $e2eeConfig.configured && $e2eeConfig.passkeyEncryptedPrivateKey) {
 			const unlocked = await unlockWithPasskeySilent();
 			if (unlocked) return;
 		}
@@ -118,7 +129,7 @@
 			openE2eeDialog();
 			return false;
 		}
-		if ($e2eeConfig.passkeyEncryptedPrivateKey) {
+		if (!signedInWithBackup && $e2eeConfig.passkeyEncryptedPrivateKey) {
 			const unlocked = await unlockWithPasskeySilent();
 			if (unlocked) return true;
 		}
@@ -306,7 +317,7 @@
 		class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
 	>
 		<div
-			class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+			class="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
 		>
 			<div class="flex items-start justify-between gap-3">
 				<div>
@@ -315,7 +326,7 @@
 					</h2>
 					<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
 						{e2eeDialog === 'setup'
-							? 'Create an encryption key secured by your account passkey when possible, and save a recovery key fallback.'
+							? 'Save your recovery key to decrypt deliveries after signing in. You cannot use it to sign in.'
 							: 'Use your encryption passkey or recovery key to decrypt encrypted deliveries in this browser.'}
 					</p>
 				</div>
@@ -345,6 +356,7 @@
 			{/if}
 
 			{#if e2eeDialog === 'setup'}
+				<PasskeyWarning {passkeys} />
 				{#if generatedRecoveryKey}
 					<div class="mt-4 space-y-3">
 						<p

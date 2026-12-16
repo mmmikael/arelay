@@ -161,8 +161,9 @@
 					<li>
 						Your private decryption key is generated in your browser and wrapped with your passkey
 						(via the PRF extension where supported) and with a recovery key you store yourself. We
-						hold only the wrapped forms and cannot unwrap them. If you lose both your passkey and
-						your recovery key, your encrypted content is unrecoverable, by us or by anyone.
+						hold only the wrapped forms and cannot unwrap them. If you lose both your encryption
+						passkey and your recovery key, your encrypted content is unrecoverable, by us or by
+						anyone.
 					</li>
 					<li>
 						Agents authenticate with named bearer tokens. Each can be revoked individually;
@@ -174,6 +175,42 @@
 						Public authentication endpoints and agent endpoints are rate limited.
 					</li>
 				</ul>
+				<h3
+					id="lost-passkey"
+					class="mt-6 scroll-mt-8 text-lg font-semibold text-slate-950 dark:text-white"
+				>
+					What if I lose my device or passkey?
+				</h3>
+				<p>
+					If you saved a synced passkey, check the same password manager on another device. You may
+					need to restore access to iCloud Keychain, Google Password Manager, or your other provider
+					first. If you registered a backup passkey, choose it when you
+					<a href="/">sign in</a>.
+				</p>
+				<p>
+					<strong>If you lose access to every passkey, we cannot restore your account.</strong>
+					Email verification is only for sign-up. Your recovery key works only after you sign in.
+				</p>
+				<ul>
+					<li>
+						<strong>Passkey</strong> — signs you in. The passkey you used to set up encryption can also
+						unlock your deliveries.
+					</li>
+					<li>
+						<strong>Backup passkey</strong> — gives you another way to sign in if your first passkey is
+						unavailable.
+					</li>
+					<li>
+						<strong>Recovery key</strong> — decrypts your deliveries after sign-in if you cannot use your
+						encryption passkey.
+					</li>
+				</ul>
+				<p>
+					While you still have access, go to <strong>Account → Passkeys → Add passkey</strong>.
+					Verify an existing passkey, then save the backup with a different password manager or
+					security key. Keep your recovery key somewhere safe that you can reach if you lose your
+					device.
+				</p>
 			</section>
 
 			<section>
