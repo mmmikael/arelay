@@ -9,7 +9,7 @@ const CHALLENGE_MAX_AGE = 5 * 60;
 export type RegisterChallenge = {
 	challenge: string;
 	userId: string;
-	purpose?: 'signup' | 'add-passkey';
+	purpose?: 'signup' | 'verify-existing-passkey' | 'add-passkey';
 	email?: string;
 	displayName?: string | null;
 	emailVerificationChallengeId?: string;

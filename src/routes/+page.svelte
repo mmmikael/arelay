@@ -433,6 +433,11 @@
 								<KeyRound class="h-4 w-4" />
 								{passkeyBusy ? 'Checking passkey…' : 'Sign in with passkey'}
 							</Button>
+							<a
+								href="/security#lost-passkey"
+								class="block text-center text-sm font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-300"
+								>Lost your passkey?</a
+							>
 							<Button
 								variant="outline"
 								class="h-12 w-full gap-2 rounded-md"
@@ -515,6 +520,10 @@
 											class={inputClass}
 										/>
 									</div>
+									<p class="text-sm text-slate-600 dark:text-slate-300">
+										Choose a synced passkey if possible. After sign-up, add a backup in
+										<strong>Account → Passkeys</strong> so you can sign in if you lose your device.
+									</p>
 									<Button
 										class="h-12 w-full rounded-md"
 										onclick={createAccountWithPasskey}

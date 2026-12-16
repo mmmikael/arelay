@@ -27,7 +27,8 @@ export const POST: RequestHandler = async ({ cookies, locals, request, url }) =>
 		return routeJsonError(locals, 404, 'User not found.');
 	}
 
-	const response = (await request.json()) as RegistrationResponseJSON;
+	const response = (await request.json().catch(() => null)) as RegistrationResponseJSON | null;
+	if (!response) return routeJsonError(locals, 400, 'Missing passkey registration.');
 	const { origin, rpID } = getWebAuthnSettings(url);
 	const verification = await verifyRegistrationResponse({
 		response,
@@ -35,22 +36,33 @@ export const POST: RequestHandler = async ({ cookies, locals, request, url }) =>
 		expectedOrigin: origin,
 		expectedRPID: rpID,
 		requireUserVerification: true
-	});
+	}).catch(() => null);
 
-	if (!verification.verified) {
+	if (!verification?.verified) {
 		return routeJsonError(locals, 401, 'Passkey registration failed.');
 	}
 
 	const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
-	await createWebAuthnCredential({
-		id: credential.id,
-		userId: user.id,
-		publicKey: credential.publicKey,
-		counter: credential.counter,
-		transports: response.response.transports ?? [],
-		deviceType: credentialDeviceType,
-		backedUp: credentialBackedUp
-	});
+	try {
+		await createWebAuthnCredential({
+			id: credential.id,
+			userId: user.id,
+			publicKey: credential.publicKey,
+			counter: credential.counter,
+			transports: response.response.transports ?? [],
+			deviceType: credentialDeviceType,
+			backedUp: credentialBackedUp
+		});
+	} catch (err) {
+		if (err instanceof Error && 'code' in err && err.code === '23505') {
+			return routeJsonError(
+				locals,
+				409,
+				'Passkey already registered. Choose another provider or security key.'
+			);
+		}
+		throw err;
+	}
 
 	return json({
 		ok: true,
