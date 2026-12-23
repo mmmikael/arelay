@@ -32,6 +32,8 @@ function isUniqueViolation(err: unknown): boolean {
 	return typeof err === 'object' && err !== null && 'code' in err && err.code === '23505';
 }
 
+const MAX_ENCRYPTED_TOKEN_LENGTH = 4 * 1024;
+
 export const GET: RequestHandler = async ({ locals }) => {
 	const tokens = await listAgentApiTokensForUser(locals.user!.id);
 	return json({
@@ -55,7 +57,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		return routeJsonError(locals, 400, 'A valid token hash is required');
 	}
 
-	if (!isEncryptedEnvelope(body.encryptedToken)) {
+	if (!isEncryptedEnvelope(body.encryptedToken, MAX_ENCRYPTED_TOKEN_LENGTH)) {
 		return json(
 			{ error: 'encryptedToken envelope is required when creating agent tokens' },
 			{ status: 400 }

@@ -7,17 +7,18 @@ import {
 	publicCanonicalUrl,
 	siteOriginFromRequest
 } from '$lib/seo';
+import { umamiEndpoint } from '$lib/umami';
 import { env } from '$env/dynamic/private';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
-	const scriptUrl = env.UMAMI_SCRIPT_URL?.trim();
+	const endpoint = umamiEndpoint(env.UMAMI_SCRIPT_URL?.trim() ?? '');
 	const websiteId = env.UMAMI_WEBSITE_ID?.trim();
 	const siteOrigin = siteOriginFromRequest(url.origin, env.ORIGIN);
 
 	return {
 		requestId: locals.requestId,
-		umami: scriptUrl && websiteId ? { scriptUrl, websiteId } : null,
+		umami: endpoint && websiteId ? { endpoint, websiteId } : null,
 		seo: {
 			title: DEFAULT_SITE_TITLE,
 			description: DEFAULT_SITE_DESCRIPTION,

@@ -1,4 +1,5 @@
 import { json } from '@sveltejs/kit';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { RequestHandler } from './$types';
 import {
 	getE2eeConfig,
@@ -7,6 +8,7 @@ import {
 	type JsonObject
 } from '$lib/server/db';
 import { routeJsonError } from '$lib/server/api-error';
+import { verifyExistingPasskey } from '$lib/server/passkey-reauth';
 import { parsePasskeyEncryptedPrivateKey } from '$lib/server/e2ee-passkey-config';
 import {
 	e2eeConfigOverwriteRequired,
@@ -27,7 +29,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	});
 };
 
-export const POST: RequestHandler = async ({ locals, request }) => {
+export const POST: RequestHandler = async ({ cookies, locals, request, url }) => {
 	const body = (await request.json()) as {
 		publicKeyJwk?: JsonObject;
 		encryptedPrivateKey?: JsonObject;
@@ -35,6 +37,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		passkeyEncryptedPrivateKey?: JsonObject | null;
 		recoveryHint?: string | null;
 		confirmOverwrite?: boolean;
+		passkeyAssertion?: AuthenticationResponseJSON;
 	};
 
 	if (!body.publicKeyJwk || !body.encryptedPrivateKey) {
@@ -98,14 +101,23 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			publicKeyJwk: body.publicKeyJwk,
 			encryptedPrivateKey: body.encryptedPrivateKey,
 			passkeyCredentialId
-		}) &&
-		body.confirmOverwrite !== true
+		})
 	) {
-		return routeJsonError(
-			locals,
-			409,
-			'Encryption is already configured. Set confirmOverwrite to replace keys.'
-		);
+		if (body.confirmOverwrite !== true) {
+			return routeJsonError(
+				locals,
+				409,
+				'Encryption is already configured. Set confirmOverwrite to replace keys.'
+			);
+		}
+		// Whoever holds the new key reads every future delivery.
+		const reauth = await verifyExistingPasskey({
+			cookies,
+			url,
+			userId: locals.user!.id,
+			response: body.passkeyAssertion
+		});
+		if (!reauth.ok) return routeJsonError(locals, reauth.status, reauth.error);
 	}
 
 	const config = await upsertE2eeConfig(locals.user!.id, {

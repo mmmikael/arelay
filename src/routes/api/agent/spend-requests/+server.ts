@@ -5,6 +5,7 @@ import { toSessionView } from '$lib/session-view';
 import { AGENT_SESSION_LIMIT_ERROR, reserveAgentSessionCreate } from '$lib/server/agent-rate-limit';
 import { routeRateLimitResponse } from '$lib/server/api-error';
 import { isE2eePolicyResponse, requireOwnerE2eeForAgent } from '$lib/server/e2ee-policy';
+import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 import {
 	createSpendRequest,
 	getSpendRequestByIdempotencyKey,
@@ -60,6 +61,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			sessionLimit.retryAfterSeconds,
 			AGENT_SESSION_LIMIT_ERROR
 		);
+	}
+
+	const quota = await validateEnvelopeStorage(ownerUserId, encryptedJsonBytes(parsed.value));
+	if (!quota.ok) {
+		return json({ error: quota.error }, { status: quota.status });
 	}
 
 	const sessionId = crypto.randomUUID();

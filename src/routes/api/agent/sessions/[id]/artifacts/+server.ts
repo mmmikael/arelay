@@ -17,6 +17,9 @@ import { artifactUploadBodyLimitBytes, artifactUploadBodyTooLarge } from '$lib/s
 import { resolveStorageLimits, validateArtifactStorageUpload } from '$lib/server/storage-quota';
 import { buildStorageKey, deleteObject, isS3Configured, putObject } from '$lib/server/s3';
 
+/** Filenames and content types are short; they are not counted towards the storage quota. */
+const MAX_ENCRYPTED_LABEL_LENGTH = 16 * 1024;
+
 export const POST: RequestHandler = async ({ locals, params, request }) => {
 	const sessionId = params.id;
 	if (!sessionId) {
@@ -68,8 +71,8 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 	}
 
 	if (
-		!isEncryptedEnvelope(body.encrypted_filename) ||
-		!isEncryptedEnvelope(body.encrypted_content_type) ||
+		!isEncryptedEnvelope(body.encrypted_filename, MAX_ENCRYPTED_LABEL_LENGTH) ||
+		!isEncryptedEnvelope(body.encrypted_content_type, MAX_ENCRYPTED_LABEL_LENGTH) ||
 		!isEncryptedArtifactPayload(body.encrypted_payload) ||
 		!body.ciphertext_base64
 	) {

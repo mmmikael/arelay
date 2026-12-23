@@ -25,3 +25,32 @@ export async function validateArtifactStorageUpload(
 	}
 	return { ok: true };
 }
+
+/** JSON size of envelopes about to be stored in PostgreSQL. */
+export function encryptedJsonBytes(...values: unknown[]): number {
+	return values.reduce<number>(
+		(total, value) => total + (value ? JSON.stringify(value).length : 0),
+		0
+	);
+}
+
+/**
+ * Account quota check for envelopes stored in PostgreSQL. `replacedBytes` is the size of
+ * content the write overwrites, so editing a draft on a nearly full account still works.
+ */
+export async function validateEnvelopeStorage(
+	ownerUserId: string,
+	incomingBytes: number,
+	replacedBytes = 0
+): Promise<{ ok: true } | { ok: false; status: 413; error: string }> {
+	const addedBytes = incomingBytes - replacedBytes;
+	if (addedBytes <= 0) return { ok: true };
+	const limits = await resolveStorageLimits(ownerUserId);
+	const result = await validateArtifactStorageUpload(ownerUserId, addedBytes, {
+		...limits,
+		// The per-file limit is for artifacts; envelopes have their own caps.
+		maxArtifactBytes: Number.POSITIVE_INFINITY
+	});
+	// Not 507: the hosting edge replaces 5xx bodies, which would hide the message.
+	return result.ok ? result : { ...result, status: 413 };
+}
