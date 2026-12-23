@@ -568,9 +568,9 @@
 					<div class="min-w-0 flex-1">
 						<h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Stay unlocked</h2>
 						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-							How long this browser keeps your deliveries unlocked after you use your passkey. Until
-							then, anyone using this device can read and approve them. To lock sooner, use the lock
-							icon at the top of the page.
+							How long this browser keeps your deliveries unlocked after you use your passkey.
+							During that time, anyone using this device can read and approve them. To lock sooner,
+							use the lock icon at the top of the page.
 						</p>
 						<select
 							aria-label="Stay unlocked for"
