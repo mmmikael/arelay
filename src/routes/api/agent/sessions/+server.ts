@@ -84,7 +84,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		ownerUserId,
 		encryptedTitle: body.encrypted_title,
 		encryptedSummary: body.encrypted_summary ?? null,
-		options: options.value
+		options: { ...options.value, agentTokenId: locals.agentTokenId ?? null }
 	});
 
 	return json({ session: toSessionView(session) }, { status: 201 });

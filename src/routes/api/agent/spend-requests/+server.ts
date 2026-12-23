@@ -33,6 +33,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	}
 
 	const ownerUserId = locals.agentUser!.id;
+	parsed.value.options.agentTokenId = locals.agentTokenId ?? null;
 	const policy = await requireOwnerE2eeForAgent(ownerUserId);
 	if (isE2eePolicyResponse(policy)) {
 		return policy;

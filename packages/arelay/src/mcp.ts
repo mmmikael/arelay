@@ -192,6 +192,15 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					.optional()
 					.describe('Existing session id to add files to instead of creating a new session.'),
 				files: z.array(fileInput).min(1).describe('Files to deliver.'),
+				attention: z
+					.enum(['info', 'problem'])
+					.optional()
+					.describe(
+						'Default "info": finished work to read when they have time. "problem" interrupts the human with a ' +
+							'notification: use it only when something broke, or will break unless they act. A finding, a ' +
+							'warning or an important report is "info". If you need a decision, use ask_human instead. ' +
+							'New sessions only.'
+					),
 				allow_reply: z
 					.boolean()
 					.optional()
@@ -209,7 +218,8 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					summary: args.summary,
 					sessionId: args.session_id,
 					files,
-					allowReply: args.allow_reply
+					allowReply: args.allow_reply,
+					problem: args.attention === 'problem'
 				});
 				return textResult({
 					session_id: result.sessionId,

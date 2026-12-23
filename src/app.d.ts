@@ -11,6 +11,8 @@ declare global {
 			authenticated: boolean;
 			user: User | null;
 			agentUser: User | null;
+			/** The token an agent request came with. */
+			agentTokenId?: string;
 			currentPasskeyId: string | null;
 			/** Set by hooks for portal page requests to avoid duplicate getE2eeConfig. */
 			e2eeConfigured?: boolean;

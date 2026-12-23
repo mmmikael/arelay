@@ -8,7 +8,7 @@
 	import { spendRequestStatusClass, spendRequestStatusLabel } from '$lib/spend-request-status';
 	import { ENSURE_E2EE_UNLOCK_KEY, type EnsureE2eeUnlock } from '$lib/portal-context';
 	import { resolveSidebarSessionIcon } from '$lib/portal/sidebar-icon';
-	import { countActiveSessions, filterSidebarSessions } from '$lib/portal/sidebar-filter';
+	import { countActiveSessions, filterSidebarSessions, needsYou } from '$lib/portal/sidebar-filter';
 	import {
 		EMAIL_DRAFT_SIDEBAR_DESCRIPTION,
 		SIDEBAR_ARCHIVE_FILTER_ENABLED,
@@ -21,6 +21,7 @@
 	import Archive from '@lucide/svelte/icons/archive';
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
 	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -59,6 +60,8 @@
 		delivery_type?: string;
 		expires_at?: string | Date | null;
 		replied?: boolean;
+		attention?: string;
+		needs_you?: boolean;
 	};
 
 	type EmailDraftSummary = {
@@ -81,6 +84,7 @@
 
 	const FILTER_OPTIONS: { id: SidebarFilter; label: string; icon?: 'mail' }[] = [
 		{ id: 'all', label: 'All' },
+		{ id: 'needs', label: 'Needs you' },
 		{ id: 'unread', label: 'Unread' },
 		{ id: 'email', label: 'Email', icon: 'mail' },
 		{ id: 'files', label: 'Files' },
@@ -151,7 +155,24 @@
 	const activeSessionCount = $derived(countActiveSessions(availableSessions));
 
 	const filteredSessions = $derived(
-		filterSidebarSessions(availableSessions, activeFilter, (id) => Boolean(emailDraftSummaries[id]))
+		filterSidebarSessions(
+			availableSessions,
+			activeFilter,
+			(id) => Boolean(emailDraftSummaries[id]),
+			activeSessionId
+		)
+	);
+
+	// The full list starts with what needs the user.
+	const sectioned = $derived(activeFilter === 'all' && filteredSessions.length > 0);
+	const needing = $derived(
+		sectioned ? filteredSessions.filter((session) => needsYou(session, activeSessionId)) : []
+	);
+	const needsCount = $derived(needing.length);
+	const orderedSessions = $derived(
+		needsCount
+			? [...needing, ...filteredSessions.filter((session) => !needing.includes(session))]
+			: filteredSessions
 	);
 
 	const activeFilterLabel = $derived(
@@ -247,6 +268,7 @@
 		if (emailDraft) return 'email';
 		if (spendRequest) return 'payment';
 		if (session.delivery_type === 'question') return 'question';
+		if (session.attention === 'problem') return 'warning';
 		const meta = sessionMeta(session);
 		return resolveSidebarSessionIcon(meta.icon, meta.title);
 	}
@@ -302,6 +324,7 @@
 
 	type MetadataPart =
 		| { kind: 'text'; text: string; unread?: boolean }
+		| { kind: 'problem' }
 		| { kind: 'question'; status: ReturnType<typeof questionStatus> }
 		| { kind: 'email-draft'; status: string }
 		| { kind: 'spend-request'; status: string };
@@ -318,6 +341,7 @@
 		if (fileCount > 1) {
 			parts.push({ kind: 'text', text: formatFileCount(fileCount) });
 		}
+		if (session.attention === 'problem') parts.push({ kind: 'problem' });
 		if (emailDraft) {
 			parts.push({ kind: 'email-draft', status: emailDraft.status });
 		}
@@ -337,6 +361,11 @@
 
 	function filterEmptyState(filter: SidebarFilter): { title: string; description: string } {
 		switch (filter) {
+			case 'needs':
+				return {
+					title: 'Nothing needs you',
+					description: 'Approvals, questions and problems from your agents show up here.'
+				};
 			case 'unread':
 				return {
 					title: 'No unread sessions',
@@ -708,7 +737,7 @@
 
 	$effect(() => {
 		const scrollRoot = sessionScrollEl;
-		const sessions = filteredSessions;
+		const sessions = orderedSessions;
 		const sidebarVisible = !effectiveSidebarCollapsed && (!showMobileDetail || isDesktop);
 
 		if (!scrollRoot || !sidebarVisible || sessions.length === 0) {
@@ -735,7 +764,7 @@
 					changed = true;
 				}
 				if (changed) {
-					// Use the effect-local snapshot, not live `filteredSessions`,
+					// Use the effect-local snapshot, not live `orderedSessions`,
 					// so a late observer callback can't emit IDs from a newer filter.
 					visibleSessionIds = sessions
 						.filter((session) => visibility.get(session.id))
@@ -776,6 +805,10 @@
 		};
 	});
 </script>
+
+{#snippet heading(text: string)}
+	<h3 class="text-[12px] font-semibold text-slate-500 dark:text-slate-400">{text}</h3>
+{/snippet}
 
 {#if effectiveSidebarCollapsed && isDesktop}
 	<button
@@ -971,8 +1004,27 @@
 				</p>
 			</div>
 		{:else}
+			{#if sectioned}
+				<div class="flex items-center gap-2 px-1 pb-2">
+					{#if needsCount}
+						{@render heading('Needs you')}
+						<span
+							class="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+							>{needsCount}</span
+						>
+					{:else}
+						<CircleCheck class="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+						<p class="text-[13px] text-slate-600 dark:text-slate-300">Nothing needs you</p>
+					{/if}
+				</div>
+			{/if}
 			<ul class="space-y-1.5">
-				{#each filteredSessions as session (session.id)}
+				{#each orderedSessions as session, index (session.id)}
+					{#if sectioned && index === needsCount}
+						<li class="px-1 pb-0.5 {needsCount ? 'pt-3' : ''}">
+							{@render heading('Everything else')}
+						</li>
+					{/if}
 					{@const isCurrent = activeSessionId === session.id}
 					{@const isPending =
 						activeSessionId !== session.id &&
@@ -1122,6 +1174,10 @@
 														>{spendRequestStatusLabel(part.status)}</span
 													>
 												</span>
+											{:else if part.kind === 'problem'}
+												<span class="shrink-0 font-medium text-orange-600 dark:text-orange-400"
+													>Problem</span
+												>
 											{:else if part.kind === 'question'}
 												<span
 													class="shrink-0 {part.status === 'pending'

@@ -57,7 +57,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		encryptedSummary: summary,
 		encryptedQuestion: question,
 		expiresAt: expiry.value,
-		options: options.value
+		options: { ...options.value, agentTokenId: locals.agentTokenId ?? null }
 	});
 	return json({ session: toSessionView(session) }, { status: 201 });
 };

@@ -23,6 +23,7 @@ vi.mock('web-push', async (original) => ({
 import { WebPushError } from 'web-push';
 import { env } from '$env/dynamic/private';
 import { createEmailDraft } from '$plugins/email-review-relay/db';
+import { createEncryptedSession, listSessions } from '../db';
 import { getDb } from '../db-connection';
 import { createTestUser, envelope, TEST_DB_URL } from '../test-db';
 import { getNotificationPreferences, saveNotificationPreferences, turnOffEmails } from './db';
@@ -35,7 +36,25 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 	let userId: string;
 	let email: string;
 
-	async function submitDraft(): Promise<string> {
+	async function createAgent(muted = false): Promise<string> {
+		const id = randomUUID();
+		await getDb()`
+			INSERT INTO agent_api_tokens (id, user_id, name, token_hash, muted)
+			VALUES (${id}, ${userId}, 'Agent', ${id}, ${muted})
+		`;
+		return id;
+	}
+	async function deliver(attention: 'info' | 'problem', agent: string): Promise<string> {
+		const { id } = await createEncryptedSession({
+			id: randomUUID(),
+			ownerUserId: userId,
+			encryptedTitle: envelope(),
+			options: { encryptedReplyKey: null, replacesSessionId: null, attention, agentTokenId: agent }
+		});
+		return id;
+	}
+
+	async function submitDraft(agent: string | null = null): Promise<string> {
 		const sessionId = randomUUID();
 		await createEmailDraft({
 			sessionId,
@@ -46,7 +65,12 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 				encrypted_from_email: envelope(),
 				encrypted_subject: envelope('U1VCSkVDVA'),
 				encrypted_html: envelope(),
-				options: { encryptedReplyKey: null, replacesSessionId: null }
+				options: {
+					encryptedReplyKey: null,
+					replacesSessionId: null,
+					attention: 'info',
+					agentTokenId: agent
+				}
 			}
 		});
 		return sessionId;
@@ -64,6 +88,35 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 		push.mockReset().mockResolvedValue({});
 		env.NOTIFICATIONS_ALLOWLIST = '';
 		env.NOTIFICATIONS_ENABLED = 'true';
+	});
+
+	it('reports a problem once, until it is opened', async () => {
+		const agent = await createAgent();
+		await deliver('info', agent);
+		expect(await rows()).toHaveLength(0);
+		const problem = await deliver('problem', agent);
+		expect((await listSessions(userId)).map((row) => row.needs_you)).toEqual([true, false]);
+		await getDb()`UPDATE inbox_sessions SET read_at = NOW() WHERE id = ${problem}`;
+		await makeDue();
+		await runNotificationTick(ORIGIN);
+		expect(mine()).toHaveLength(0);
+	});
+
+	it('lets one agent interrupt five times a day, and others still get through', async () => {
+		const [noisy, other] = [await createAgent(), await createAgent()];
+		for (let i = 0; i < 8; i++) await deliver('problem', noisy);
+		expect(await rows()).toHaveLength(5);
+		await deliver('problem', other);
+		await submitDraft(noisy);
+		expect(await rows()).toHaveLength(7);
+	});
+
+	it('never notifies about a muted agent, but still lists what it needs', async () => {
+		const agent = await createAgent(true);
+		await deliver('problem', agent);
+		await submitDraft(agent);
+		expect(await rows()).toHaveLength(0);
+		expect((await listSessions(userId)).every((row) => row.needs_you)).toBe(true);
 	});
 
 	it('waits two minutes, then sends one email', async () => {
@@ -182,7 +235,7 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 		await submitDraft();
 		await Promise.all([runNotificationTick(ORIGIN), runNotificationTick(ORIGIN)]);
 		expect(mine().map((mail) => mail.content.subject)).toEqual([
-			'Agent Relay today: 1 new, 1 waiting'
+			'Agent Relay today: 1 new, 1 needs you'
 		]);
 	});
 

@@ -3,6 +3,8 @@ import {
 	countActiveSessions,
 	filterSidebarSessions,
 	isActiveSession,
+	needsYou,
+	needsYouTitlePrefix,
 	type FilterableSession
 } from './sidebar-filter';
 
@@ -57,5 +59,32 @@ describe('filterSidebarSessions', () => {
 
 	it('archived shows only archived sessions', () => {
 		expect(ids('archived')).toEqual(['archived-unread', 'archived-files']);
+	});
+});
+
+describe('needsYou', () => {
+	const decision = session({ id: 'decision', needs_you: true });
+	const problem = session({ id: 'p', needs_you: true, attention: 'problem', is_read: false });
+
+	it('keeps a decision until it is made, read or not', () => {
+		expect(needsYou(decision)).toBe(true);
+		expect(needsYou({ ...decision, needs_you: false })).toBe(false);
+		expect(needsYou({ ...decision, is_archived: true })).toBe(false);
+	});
+
+	it('keeps a problem until it is opened and left', () => {
+		expect(needsYou(problem)).toBe(true);
+		expect(needsYou({ ...problem, is_read: true }, 'p')).toBe(true);
+		expect(needsYou({ ...problem, is_read: true }, 'other')).toBe(false);
+	});
+
+	it('has its own filter and a count for the page title', () => {
+		const all = [session({ id: 'a' }), decision, problem];
+		expect(filterSidebarSessions(all, 'needs', () => false).map((s) => s.id)).toEqual([
+			'decision',
+			'p'
+		]);
+		expect(needsYouTitlePrefix(all)).toBe('(2) ');
+		expect(needsYouTitlePrefix([])).toBe('');
 	});
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { decryptString, encryptString, type EncryptedEnvelope } from '$lib/e2ee';
@@ -355,6 +356,26 @@
 		}
 	}
 
+	async function setAgentMuted(token: LayoutData['agentTokens'][number], muted: boolean) {
+		error = '';
+		notice = '';
+		try {
+			const res = await fetch(`/api/account/agent-tokens/${token.id}`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ muted })
+			});
+			if (!res.ok) throw new Error();
+			notice = muted
+				? `You will not be notified about "${token.name}".`
+				: `Notifications about "${token.name}" are on.`;
+		} catch {
+			error = 'Could not save this setting';
+		} finally {
+			await invalidate('account:agent-tokens');
+		}
+	}
+
 	async function revokeAgentApiToken(token: LayoutData['agentTokens'][number]) {
 		if (tokenActionId) return;
 		const confirmed = confirm(`Revoke "${token.name}"? Agents using this token will stop working.`);
@@ -382,7 +403,7 @@
 </script>
 
 <svelte:head>
-	<title>Account — Agent Relay</title>
+	<title>{needsYouTitlePrefix(data.sessions)}Account — Agent Relay</title>
 </svelte:head>
 
 <div class="min-h-full bg-white dark:bg-slate-950 sm:bg-transparent">
@@ -806,6 +827,19 @@
 											</Button>
 										</div>
 									</div>
+
+									{#if data.notifications}
+										<label
+											class="mt-2 inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"
+										>
+											<input
+												type="checkbox"
+												checked={token.muted}
+												onchange={(event) => setAgentMuted(token, event.currentTarget.checked)}
+											/>
+											Never notify me about this agent
+										</label>
+									{/if}
 
 									{#if revealedAgentTokens[token.id]}
 										<div class="mt-3 space-y-2">

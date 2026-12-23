@@ -99,10 +99,11 @@
 				<p>
 					Metadata is not encrypted, because the service needs it to operate: your email address and
 					display name, passkey public keys, agent token names and hashes, when a delivery arrived,
-					how large it is, whether you have read it, whether an approval is pending, approved,
-					rejected, sent, or failed, your storage total, IP addresses in request logs, and error
-					logs. If a law-enforcement request compels us to produce data, this is what we can
-					produce: ciphertext and this metadata.
+					how large it is, which agent token sent it, whether the agent marked it as a problem,
+					whether you have read it, whether an approval is pending, approved, rejected, sent, or
+					failed, your storage total, IP addresses in request logs, and error logs. If a
+					law-enforcement request compels us to produce data, this is what we can produce:
+					ciphertext and this metadata.
 				</p>
 				<p>
 					When you answer an agent, your browser encrypts the reply to a one-time key that the agent

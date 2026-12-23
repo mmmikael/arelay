@@ -60,7 +60,9 @@ describe.skipIf(!TEST_DB_URL)('replies to agents', () => {
 		json(await encryptString(JSON.stringify(agent.publicJwk), user.publicJwk));
 	const options = async (replacesSessionId: string | null = null) => ({
 		encryptedReplyKey: await replyKey(),
-		replacesSessionId
+		replacesSessionId,
+		attention: 'info' as const,
+		agentTokenId: null
 	});
 	const ask = async (expiresAt: Date | null = null) =>
 		(
@@ -85,9 +87,7 @@ describe.skipIf(!TEST_DB_URL)('replies to agents', () => {
 				encrypted_from_email: envelope(),
 				encrypted_subject: envelope(),
 				encrypted_html: envelope(),
-				options: withKey
-					? await options(replaces)
-					: { encryptedReplyKey: null, replacesSessionId: replaces }
+				options: { ...(await options(replaces)), ...(withKey ? {} : { encryptedReplyKey: null }) }
 			}
 		});
 		return sessionId;

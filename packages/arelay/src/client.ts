@@ -357,6 +357,8 @@ export class ArelayClient {
 		summary?: string;
 		/** Show a reply box. Only for agents that will read the reply. */
 		allowReply?: boolean;
+		/** Something broke, or will break without the human. Notifies them. */
+		problem?: boolean;
 	}): Promise<SessionView> {
 		const publicKey = await this.#publicKey();
 		const [encryptedTitle, encryptedSummary] = await Promise.all([
@@ -366,7 +368,8 @@ export class ArelayClient {
 		const body = {
 			encrypted: true,
 			encrypted_title: encryptedTitle,
-			encrypted_summary: encryptedSummary
+			encrypted_summary: encryptedSummary,
+			attention: input.problem ? 'problem' : undefined
 		};
 		const { session } = input.allowReply
 			? await this.#createWithReply<{ session: SessionView }>('/api/agent/sessions', body)
@@ -443,9 +446,10 @@ export class ArelayClient {
 		sessionId?: string;
 		files: DeliverFile[];
 		allowReply?: boolean;
+		problem?: boolean;
 	}): Promise<DeliverResult> {
-		if (input.sessionId && input.allowReply) {
-			throw new Error('allowReply works only for a new session.');
+		if (input.sessionId && (input.allowReply || input.problem)) {
+			throw new Error('A reply box and a problem mark work only for a new session.');
 		}
 		if (input.files.length === 0) {
 			throw new Error('At least one file is required.');
@@ -456,7 +460,8 @@ export class ArelayClient {
 				await this.createSession({
 					title: input.title,
 					summary: input.summary,
-					allowReply: input.allowReply
+					allowReply: input.allowReply,
+					problem: input.problem
 				})
 			).id;
 

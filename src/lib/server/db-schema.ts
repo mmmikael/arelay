@@ -72,7 +72,9 @@ export const agentApiTokens = pgTable(
 		encryptedToken: jsonb('encrypted_token').$type<JsonObject>(),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 		lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
-		revokedAt: timestamp('revoked_at', { withTimezone: true })
+		revokedAt: timestamp('revoked_at', { withTimezone: true }),
+		/** The user never wants a notification about this agent. */
+		muted: boolean('muted').default(false).notNull()
 	},
 	(table) => [
 		index('idx_agent_api_tokens_user_id').on(table.userId),
@@ -102,6 +104,12 @@ export const inboxSessions = pgTable(
 		expiresAt: timestamp('expires_at', { withTimezone: true }),
 		/** The earlier request this one corrects. */
 		replacesSessionId: uuid('replaces_session_id').references((): AnyPgColumn => inboxSessions.id, {
+			onDelete: 'set null'
+		}),
+		/** `info` or `problem`. Readable by the server, which sends notifications from it. */
+		attention: text('attention').default('info').notNull(),
+		/** The agent that sent it. Unknown for older deliveries. */
+		agentTokenId: uuid('agent_token_id').references(() => agentApiTokens.id, {
 			onDelete: 'set null'
 		}),
 		readAt: timestamp('read_at', { withTimezone: true }),

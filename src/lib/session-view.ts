@@ -14,6 +14,7 @@ export type SessionView = {
 	artifact_count?: number;
 	delivery_type?: string;
 	expires_at?: Date | null;
+	attention?: string;
 };
 
 export function toSessionView(session: InboxSession): SessionView {
@@ -34,5 +35,6 @@ export function toSessionView(session: InboxSession): SessionView {
 	}
 	if (session.delivery_type !== undefined) view.delivery_type = session.delivery_type;
 	if (session.expires_at !== undefined) view.expires_at = session.expires_at;
+	if (session.attention !== undefined) view.attention = session.attention;
 	return view;
 }
