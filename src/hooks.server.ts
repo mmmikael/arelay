@@ -7,7 +7,7 @@ import {
 	peekFailedAgentAuthIpRateLimit,
 	recordFailedAgentAuthIpRateLimit
 } from '$lib/server/agent-rate-limit';
-import { ensureSchema, getE2eeConfig, getUser } from '$lib/server/db';
+import { ensureSchema, getE2eeConfig, getSessionUser } from '$lib/server/db';
 import { hasCurrentLegalVersions } from '$lib/legal';
 import { routeRateLimitResponse } from '$lib/server/api-error';
 import { enforceHealthReadyIpRateLimit } from '$lib/server/health-rate-limit';
@@ -194,8 +194,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const cookieValue = event.cookies.get(getSessionCookieName());
 	const session = verifySession(cookieValue);
-	if (session.authenticated && session.userId) {
-		const user = await getUser(session.userId);
+	if (session.userId && session.credentialId && session.sessionHash) {
+		const user = await getSessionUser({
+			userId: session.userId,
+			credentialId: session.credentialId,
+			sessionHash: session.sessionHash
+		});
 		if (user) {
 			event.locals.authenticated = true;
 			event.locals.user = user;

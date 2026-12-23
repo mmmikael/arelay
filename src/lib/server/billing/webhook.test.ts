@@ -68,6 +68,7 @@ describe('planUpdateFromEvent', () => {
 			data: {
 				object: {
 					mode: 'payment',
+					payment_status: 'paid',
 					customer: 'cus_1',
 					client_reference_id: 'user-1',
 					metadata: { arelay_user_id: 'user-1', arelay_plan: 'founding' }
@@ -81,12 +82,31 @@ describe('planUpdateFromEvent', () => {
 		});
 	});
 
+	it('waits for a delayed payment before granting a plan', () => {
+		const event = (type: string, payment_status: string) => ({
+			type,
+			data: {
+				object: {
+					mode: 'payment',
+					payment_status,
+					customer: 'cus_1',
+					metadata: { arelay_user_id: 'user-1', arelay_plan: 'founding' }
+				}
+			}
+		});
+		expect(planUpdateFromEvent(event('checkout.session.completed', 'unpaid'))).toBeNull();
+		expect(
+			planUpdateFromEvent(event('checkout.session.async_payment_succeeded', 'paid'))?.update.plan
+		).toBe('founding');
+	});
+
 	it('maps a completed subscription checkout to pro', () => {
 		const action = planUpdateFromEvent({
 			type: 'checkout.session.completed',
 			data: {
 				object: {
 					mode: 'subscription',
+					payment_status: 'paid',
 					customer: 'cus_1',
 					subscription: 'sub_1',
 					metadata: { arelay_user_id: 'user-1', arelay_plan: 'pro' }

@@ -5,6 +5,7 @@
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { isUmamiOptedOut, setUmamiOptOut } from '$lib/umami-opt-out';
 	import AddPasskey from '$lib/components/portal/AddPasskey.svelte';
+	import RemovePasskey from '$lib/components/portal/RemovePasskey.svelte';
 	import PasskeyWarning from '$lib/components/portal/PasskeyWarning.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -616,6 +617,9 @@
 									<p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
 										{passkeySubtitle(passkey)}
 									</p>
+								{/if}
+								{#if !passkey.isCurrent}
+									<RemovePasskey passkeyId={passkey.id} label={passkeyTitle(passkey, index)} />
 								{/if}
 							</div>
 						{/each}

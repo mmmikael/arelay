@@ -155,7 +155,7 @@ Re-run step 2 with the new one-seat amounts. The script creates new prices, move
 lookup keys onto them, and prints new `STRIPE_PRICE_PRO_MONTHLY` /
 `STRIPE_PRICE_PRO_YEARLY` ids; existing subscribers keep the price they signed up on.
 It also subscribes an existing webhook endpoint to any event types added since it was
-created (currently `charge.refunded`) without touching the signing secret.
+created (currently `charge.refunded` and `checkout.session.async_payment_succeeded`) without touching the signing secret.
 
 ```bash
 PRO_MONTHLY_CENTS=1500 PRO_YEARLY_CENTS=14400 BILLING_WEBHOOK_URL=https://arelay.app/webhooks/stripe SITE_URL=https://arelay.app node scripts/setup-stripe-billing.mjs

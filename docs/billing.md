@@ -87,7 +87,8 @@ change interval by cancelling and re-subscribing.
   customer, then redirects to Stripe Checkout (subscription mode for Pro, payment
   mode for Founding).
 - `POST /webhooks/stripe` (signature-verified, outside `/api` so it skips session
-  auth) maps events to plan changes: `checkout.session.completed`,
+  auth) maps events to plan changes: `checkout.session.completed` and
+  `checkout.session.async_payment_succeeded` (a plan is granted only once payment has cleared),
   `customer.subscription.created/updated/deleted`, and `charge.refunded`. `past_due`
   keeps Pro during dunning; `canceled`/`unpaid` downgrade to free. Lifetime plans are
   downgraded only by a full refund of the one-time payment; refunding a subscription

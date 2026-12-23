@@ -42,6 +42,7 @@ export async function ensureSchema(): Promise<void> {
 			email_drafts_table: string | null;
 			spend_requests_table: string | null;
 			rate_limit_buckets_table: string | null;
+			revoked_sessions_table: string | null;
 			billing_accounts_table: string | null;
 		}>
 	>`
@@ -50,6 +51,7 @@ export async function ensureSchema(): Promise<void> {
 			to_regclass('public.email_drafts')::text AS email_drafts_table,
 			to_regclass('public.spend_requests')::text AS spend_requests_table,
 			to_regclass('public.rate_limit_buckets')::text AS rate_limit_buckets_table,
+			to_regclass('public.revoked_sessions')::text AS revoked_sessions_table,
 			to_regclass('public.billing_accounts')::text AS billing_accounts_table
 	`;
 	if (!row?.users_table) {
@@ -59,6 +61,12 @@ export async function ensureSchema(): Promise<void> {
 	if (!row.rate_limit_buckets_table) {
 		throw new Error(
 			'Database schema is outdated (missing public.rate_limit_buckets). Run npm run db:migrate.'
+		);
+	}
+
+	if (!row.revoked_sessions_table) {
+		throw new Error(
+			'Database schema is outdated (missing public.revoked_sessions). Run npm run db:migrate.'
 		);
 	}
 

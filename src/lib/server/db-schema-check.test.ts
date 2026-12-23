@@ -40,7 +40,8 @@ describe('ensureSchema', () => {
 			{
 				users_table: 'users',
 				email_drafts_table: null,
-				rate_limit_buckets_table: 'rate_limit_buckets'
+				rate_limit_buckets_table: 'rate_limit_buckets',
+				revoked_sessions_table: 'revoked_sessions'
 			}
 		]);
 		await expect(ensureSchema()).resolves.toBeUndefined();
@@ -52,7 +53,8 @@ describe('ensureSchema', () => {
 			{
 				users_table: 'users',
 				email_drafts_table: null,
-				rate_limit_buckets_table: 'rate_limit_buckets'
+				rate_limit_buckets_table: 'rate_limit_buckets',
+				revoked_sessions_table: 'revoked_sessions'
 			}
 		]);
 		await expect(ensureSchema()).rejects.toThrow(/email_drafts is missing/i);
@@ -65,7 +67,8 @@ describe('ensureSchema', () => {
 				{
 					users_table: 'users',
 					email_drafts_table: 'email_drafts',
-					rate_limit_buckets_table: 'rate_limit_buckets'
+					rate_limit_buckets_table: 'rate_limit_buckets',
+					revoked_sessions_table: 'revoked_sessions'
 				}
 			])
 			.mockResolvedValueOnce([{ ok: 0 }]);

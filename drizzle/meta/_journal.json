@@ -43,6 +43,13 @@
       "when": 1785857757486,
       "tag": "0005_billing_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798015250779,
+      "tag": "0006_revoked_sessions",
+      "breakpoints": true
     }
   ]
 }

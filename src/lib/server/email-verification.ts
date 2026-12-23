@@ -77,6 +77,26 @@ function verificationEmailContent(code: string): VerificationEmailContent {
 	return { subject, text, html };
 }
 
+function existingAccountEmailContent(origin: string): VerificationEmailContent {
+	const subject = 'You already have an Agent Relay account';
+	const text = [
+		'Someone asked to create an Agent Relay account with this email address, but you already have one.',
+		'',
+		`Sign in with your passkey: ${origin}`,
+		'',
+		'If this was not you, you can ignore this email.'
+	].join('\n');
+	const html = `
+		<div style="font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #0f172a;">
+			<p>Someone asked to create an Agent Relay account with this email address, but you already have one.</p>
+			<p><a href="${origin}">Sign in with your passkey</a></p>
+			<p style="color: #64748b;">If this was not you, you can ignore this email.</p>
+		</div>
+	`;
+
+	return { subject, text, html };
+}
+
 function requireFromAddress(): string {
 	const from = env.EMAIL_FROM?.trim();
 	if (!from) {
@@ -155,28 +175,21 @@ function smtpSecure(): boolean {
 	return env.SMTP_PORT === '465';
 }
 
-export async function sendVerificationEmail(input: {
+async function deliver(input: {
 	to: string;
-	code: string;
 	origin: string;
+	content: VerificationEmailContent;
+	consoleMessage: string;
 }): Promise<EmailDeliveryResult> {
-	const content = verificationEmailContent(input.code);
+	const { to, origin, content } = input;
 
 	if (isCloudflareEmailConfigured()) {
-		await sendVerificationViaCloudflare({
-			to: input.to,
-			origin: input.origin,
-			content
-		});
+		await sendVerificationViaCloudflare({ to, origin, content });
 		return { channel: 'cloudflare' };
 	}
 
 	if (isSmtpConfigured()) {
-		await sendViaSmtp({
-			to: input.to,
-			origin: input.origin,
-			content
-		});
+		await sendViaSmtp({ to, origin, content });
 		return { channel: 'smtp' };
 	}
 
@@ -184,8 +197,31 @@ export async function sendVerificationEmail(input: {
 		throw new Error('Email delivery is not configured.');
 	}
 
-	console.info(
-		`[email-verification] Agent Relay code for ${input.to}: ${input.code} (expires in 15 minutes)`
-	);
+	console.info(`[email-verification] ${input.consoleMessage}`);
 	return { channel: 'console' };
+}
+
+export async function sendVerificationEmail(input: {
+	to: string;
+	code: string;
+	origin: string;
+}): Promise<EmailDeliveryResult> {
+	return deliver({
+		to: input.to,
+		origin: input.origin,
+		content: verificationEmailContent(input.code),
+		consoleMessage: `Agent Relay code for ${input.to}: ${input.code} (expires in 15 minutes)`
+	});
+}
+
+/** Sent instead of a code when the address already has an account. */
+export async function sendExistingAccountEmail(input: {
+	to: string;
+	origin: string;
+}): Promise<EmailDeliveryResult> {
+	return deliver({
+		...input,
+		content: existingAccountEmailContent(input.origin),
+		consoleMessage: `${input.to} already has an Agent Relay account; no code sent`
+	});
 }
