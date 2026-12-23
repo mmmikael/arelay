@@ -27,6 +27,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test": "npm run build:packages && vitest run",
+		"test:db": "npm run build:packages && vitest run --no-file-parallelism db.test",
 		"test:watch": "npm run build:packages && vitest",
 		"db:generate": "node --env-file=.env ./node_modules/drizzle-kit/bin.cjs generate",
 		"db:migrate": "node scripts/migrate-db.mjs",

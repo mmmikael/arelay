@@ -7,6 +7,7 @@ if (!process.env.DATABASE_URL) {
 export default defineConfig({
 	schema: [
 		'./src/lib/server/db-schema.ts',
+		'./src/lib/server/notifications/schema.ts',
 		'./src/plugins/email-review-relay/schema.ts',
 		'./src/plugins/spend-review-relay/schema.ts'
 	],

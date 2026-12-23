@@ -94,9 +94,9 @@
 				<h2>4. How we use information</h2>
 				<p>
 					We use information to provide and secure accounts, receive and display deliveries, operate
-					storage, prevent abuse, diagnose problems, communicate service information, and comply
-					with legal obligations. We do not sell personal information or use session content for
-					advertising.
+					storage, prevent abuse, diagnose problems, communicate service information, notify you
+					when a delivery needs you (you can turn this off), and comply with legal obligations. We
+					do not sell personal information or use session content for advertising.
 				</p>
 			</section>
 

@@ -27,6 +27,8 @@ import { inboxVersionFromStats } from '$lib/inbox-version';
 import { isPlanId, planLimits } from '$lib/billing/plans';
 import { isBillingEnabled } from '$lib/server/billing/config';
 import { getBillingAccount } from '$lib/server/billing/db';
+import { areNotificationsEnabled } from '$lib/server/notifications/config';
+import { getNotificationPreferences } from '$lib/server/notifications/db';
 
 type EmailDraftSummaryMap = Record<
 	string,
@@ -41,6 +43,7 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
 	depends('account:agent-tokens');
 	depends('account:storage');
 	depends('account:e2ee');
+	depends('account:notifications');
 	if (isEmailReviewRelayEnabled()) {
 		depends('account:cloudflare-email');
 	}
@@ -65,7 +68,8 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
 		draftStats,
 		cloudflareEmail,
 		e2ee,
-		billingAccount
+		billingAccount,
+		notifications
 	] = await Promise.all([
 		listSessions(userId),
 		listPasskeysForUser(userId),
@@ -78,7 +82,8 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
 		emailReviewRelayEnabled ? getEmailDraftStats(userId) : Promise.resolve(EMPTY_DRAFT_STATS),
 		emailReviewRelayEnabled ? getUserCloudflareEmail(userId) : Promise.resolve(null),
 		needsE2eeFetch ? getE2eeConfig(userId) : Promise.resolve(null),
-		billingEnabled ? getBillingAccount(userId) : Promise.resolve(null)
+		billingEnabled ? getBillingAccount(userId) : Promise.resolve(null),
+		areNotificationsEnabled() ? getNotificationPreferences(userId) : Promise.resolve(null)
 	]);
 	const plan =
 		billingEnabled && billingAccount && isPlanId(billingAccount.plan)
@@ -106,6 +111,8 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
 		inboxVersion: inboxVersionFromStats(sessionStats, usedBytes, draftStats),
 		emailDraftSummaries,
 		spendRequestSummaries,
+		/** Null when this server does not send notifications. */
+		notifications,
 		e2eeConfigured,
 		plugins: {
 			emailReviewRelay: emailReviewRelayEnabled,

@@ -192,6 +192,8 @@ API details and self-host setup: [Plugins](#plugins).
   and add another from a different provider or security key. Losing all passkeys permanently
   locks you out. Keep your recovery key safe to decrypt deliveries after signing in with a backup.
 - Named agent API tokens with per-token revoke
+- Optional email when an agent needs you, with counts only and never content
+  (`NOTIFICATIONS_ENABLED=true` when self-hosting)
 - Storage limits: 25 MB per artifact, 500 MB per account (files, email drafts, and spend requests)
 
 ---

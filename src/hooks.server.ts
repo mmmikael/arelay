@@ -1,4 +1,4 @@
-import { redirect, type Handle, type HandleServerError } from '@sveltejs/kit';
+import { redirect, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import type { ResolveOptions } from '@sveltejs/kit';
 import { enforcePublicAuthIpRateLimit, isPublicAuthPath } from '$lib/server/auth-rate-limit';
@@ -19,6 +19,7 @@ import {
 	type RequestContext
 } from '$lib/server/http-response';
 import { createRequestLogger, rootLogger } from '$lib/server/logger';
+import { startNotificationWorker } from '$lib/server/notifications/worker';
 import {
 	declaredBodyTooLarge,
 	limitUndeclaredBody,
@@ -120,6 +121,10 @@ async function rejectFailedAgentAuth(ctx: RequestContext, clientIp: string): Pro
 	}
 	return hookJsonError(ctx, 401, 'Unauthorized');
 }
+
+export const init: ServerInit = () => {
+	startNotificationWorker();
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const secure =

@@ -5,6 +5,7 @@
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { isUmamiOptedOut, setUmamiOptOut } from '$lib/umami-opt-out';
 	import AddPasskey from '$lib/components/portal/AddPasskey.svelte';
+	import NotificationSettings from '$lib/components/portal/NotificationSettings.svelte';
 	import RemovePasskey from '$lib/components/portal/RemovePasskey.svelte';
 	import PasskeyWarning from '$lib/components/portal/PasskeyWarning.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
@@ -553,6 +554,13 @@
 					</div>
 				</div>
 			</section>
+		{/if}
+
+		{#if data.notifications}
+			<NotificationSettings
+				preferences={data.notifications}
+				email={data.currentUser?.email ?? ''}
+			/>
 		{/if}
 
 		{#if data.e2eeConfigured}
