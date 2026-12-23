@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 </script>
 
 <svelte:head>
-	<title>Agent Relay</title>
+	<title>{needsYouTitlePrefix(data.sessions)}Agent Relay</title>
 </svelte:head>
 
 <div class="hidden h-full sm:flex sm:items-center sm:justify-center">

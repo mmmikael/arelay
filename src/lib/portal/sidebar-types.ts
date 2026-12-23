@@ -1,4 +1,4 @@
-export type SidebarFilter = 'all' | 'unread' | 'email' | 'files' | 'archived';
+export type SidebarFilter = 'all' | 'needs' | 'unread' | 'email' | 'files' | 'archived';
 
 export type SidebarSessionIcon =
 	'server' | 'warning' | 'document' | 'chart' | 'email' | 'payment' | 'question' | 'default';

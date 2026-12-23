@@ -1,9 +1,9 @@
 import type { TransactionSql } from 'postgres';
 import { getDb } from '$lib/server/db-connection';
-import { waitingCondition } from '../waiting';
+import { needsYouCondition } from '../waiting';
 import { areNotificationsEnabled } from './config';
 
-export type NotificationKind = 'approval';
+export type NotificationKind = 'approval' | 'problem';
 
 /** Leaves time to decide in an open tab before any mail goes out. */
 const DELAY_SECONDS = 120;
@@ -13,6 +13,8 @@ const JOIN_MINUTES = 15;
 const CLAIM_MINUTES = 5;
 export const MAX_ATTEMPTS = 3;
 const RETRY_MINUTES = 5;
+/** Agents decide what is a problem, so each one can only interrupt this often. */
+const MAX_PROBLEMS_PER_DAY = 5;
 
 export type NotificationPreferences = {
 	approvalEmails: boolean;
@@ -89,7 +91,10 @@ export async function turnOffEmails(userId: string, kind: 'approvals' | 'daily')
 	`;
 }
 
-/** Call inside the transaction that creates the item, so neither exists without the other. */
+/**
+ * Call inside the transaction that creates the item, after its agent is saved, so neither
+ * exists without the other. Muted agents never notify.
+ */
 export async function enqueueNotification(
 	tx: TransactionSql,
 	input: { userId: string; sessionId: string; kind: NotificationKind }
@@ -97,10 +102,24 @@ export async function enqueueNotification(
 	if (!areNotificationsEnabled()) return;
 	await tx`
 		INSERT INTO notification_outbox (id, user_id, session_id, kind, due_at)
-		VALUES (
-			${crypto.randomUUID()}, ${input.userId}, ${input.sessionId}, ${input.kind},
+		SELECT
+			${crypto.randomUUID()}, ${input.userId}, s.id, ${input.kind},
 			NOW() + make_interval(secs => ${DELAY_SECONDS})
-		)
+		FROM inbox_sessions s
+		LEFT JOIN agent_api_tokens t ON t.id = s.agent_token_id
+		WHERE s.id = ${input.sessionId}
+			AND NOT COALESCE(t.muted, FALSE)
+			AND (
+				${input.kind} <> 'problem'
+				OR (
+					SELECT COUNT(*) FROM notification_outbox o
+					INNER JOIN inbox_sessions other ON other.id = o.session_id
+					WHERE o.user_id = ${input.userId}
+						AND o.kind = 'problem'
+						AND o.created_at > NOW() - INTERVAL '1 day'
+						AND other.agent_token_id IS NOT DISTINCT FROM s.agent_token_id
+				) < ${MAX_PROBLEMS_PER_DAY}
+			)
 		ON CONFLICT (session_id, kind) DO NOTHING
 	`;
 }
@@ -174,8 +193,8 @@ export async function retryNotifications(ids: string[], error: string): Promise<
 	`;
 }
 
-/** Of these sessions, how many still wait for the user. */
-export async function countStillWaiting(sessionIds: string[]): Promise<number> {
+/** Of these sessions, how many still need the user. */
+export async function countStillNeeded(sessionIds: string[]): Promise<number> {
 	const db = getDb();
 	const [{ count }] = await db<Array<{ count: number }>>`
 		SELECT COUNT(*)::int AS count
@@ -183,7 +202,7 @@ export async function countStillWaiting(sessionIds: string[]): Promise<number> {
 		LEFT JOIN email_drafts d ON d.session_id = s.id
 		LEFT JOIN spend_requests r ON r.session_id = s.id
 		WHERE s.id = ANY(${sessionIds}::uuid[])
-			AND ${waitingCondition(db)}
+			AND ${needsYouCondition(db)}
 	`;
 	return count;
 }
@@ -236,7 +255,7 @@ export async function dailyCounts(
 	const [row] = await db<Array<{ unread: number; waiting: number }>>`
 		SELECT
 			COUNT(*) FILTER (WHERE s.read_at IS NULL AND s.created_at > ${since})::int AS unread,
-			COUNT(*) FILTER (WHERE ${waitingCondition(db)})::int AS waiting
+			COUNT(*) FILTER (WHERE ${needsYouCondition(db)})::int AS waiting
 		FROM inbox_sessions s
 		LEFT JOIN email_drafts d ON d.session_id = s.id
 		LEFT JOIN spend_requests r ON r.session_id = s.id

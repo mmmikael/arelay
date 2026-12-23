@@ -10,7 +10,7 @@ import { PACKAGE_VERSION } from './version.js';
 const USAGE = `arelay — deliver encrypted files from agents to an Agent Relay inbox
 
 Usage:
-  arelay send <file...> [--title <title>] [--summary <text>] [--session <id>]
+  arelay send <file...> [--title <title>] [--summary <text>] [--session <id>] [--problem]
   arelay ask <question> [--context <text>] [--option <answer>]... [--file <path>]... [--expires <minutes>] [--wait <minutes>]
   arelay wait <session> [--for <minutes>]
   arelay check
@@ -27,6 +27,7 @@ Options:
   --title <title>     Session title (defaults to the filenames)
   --summary <text>    Session summary shown under the title
   --session <id>      Add files to an existing session instead of creating one
+  --problem           Something broke or will break without the human: notifies them
   --context <text>    What the human needs to know to answer
   --option <answer>   A suggested answer (up to four)
   --expires <minutes> Close the question after this time
@@ -88,6 +89,7 @@ async function commandSend(args: string[]): Promise<void> {
 			title: { type: 'string' },
 			summary: { type: 'string' },
 			session: { type: 'string' },
+			problem: { type: 'boolean' },
 			'content-type': { type: 'string' },
 			url: { type: 'string' },
 			token: { type: 'string' }
@@ -117,7 +119,8 @@ async function commandSend(args: string[]): Promise<void> {
 				.slice(0, 120),
 		summary: values.summary,
 		sessionId: values.session,
-		files
+		files,
+		problem: values.problem
 	});
 
 	console.log(

@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { getDb } from './db-connection';
 import { ensureSchema } from './db-schema-check';
-import { saveSessionOptions, type SessionOptions } from './session-options';
-import { waitingCondition } from './waiting';
+import { saveSessionOptions, type Attention, type SessionOptions } from './session-options';
+import { enqueueNotification } from './notifications/db';
+import { needsYouCondition } from './waiting';
 
 export { getDb } from './db-connection';
 export { ensureSchema } from './db-schema-check';
@@ -27,6 +28,12 @@ export type InboxSession = {
 	delivery_type?: string;
 	expires_at?: Date | null;
 	replied?: boolean;
+	attention?: Attention;
+	/** An email, payment or question that waits for the user, or an unopened problem. */
+	needs_you?: boolean;
+	agent_token_id?: string | null;
+	/** Null for deliveries from before agents were recorded. */
+	agent_name?: string | null;
 };
 
 export type InboxArtifact = {
@@ -88,6 +95,7 @@ export type AgentApiToken = {
 	created_at: Date;
 	last_used_at: Date | null;
 	revoked_at: Date | null;
+	muted: boolean;
 };
 
 export type AgentApiTokenAuthResult = {
@@ -139,17 +147,19 @@ export async function listSessions(ownerUserId: string): Promise<InboxSession[]>
 			s.delivery_type,
 			s.expires_at,
 			EXISTS (SELECT 1 FROM session_replies x WHERE x.session_id = s.id) AS replied,
-			COUNT(a.id)::int AS artifact_count
+			s.attention,
+			${needsYouCondition(db)} AS needs_you,
+			s.agent_token_id,
+			t.name AS agent_name,
+			(SELECT COUNT(*)::int FROM inbox_artifacts a WHERE a.session_id = s.id) AS artifact_count
 		FROM inbox_sessions s
-		LEFT JOIN inbox_artifacts a ON a.session_id = s.id
+		LEFT JOIN email_drafts d ON d.session_id = s.id
+		LEFT JOIN spend_requests r ON r.session_id = s.id
+		LEFT JOIN agent_api_tokens t ON t.id = s.agent_token_id
 		WHERE s.owner_user_id = ${ownerUserId}
-		GROUP BY s.id
 		ORDER BY s.updated_at DESC
 	`;
-	return rows.map((row) => ({
-		...row,
-		artifact_count: Number(row.artifact_count ?? 0)
-	}));
+	return rows;
 }
 
 export async function getInboxSessionStats(ownerUserId: string): Promise<{
@@ -174,7 +184,7 @@ export async function getInboxSessionStats(ownerUserId: string): Promise<{
 			COUNT(*)::int AS session_count,
 			COUNT(s.read_at)::int AS read_count,
 			COUNT(s.archived_at)::int AS archived_count,
-			COUNT(*) FILTER (WHERE ${waitingCondition(db)})::int AS waiting_count,
+			COUNT(*) FILTER (WHERE ${needsYouCondition(db)})::int AS waiting_count,
 			MAX(s.updated_at) AS latest_updated_at
 		FROM inbox_sessions s
 		LEFT JOIN email_drafts d ON d.session_id = s.id
@@ -293,6 +303,13 @@ export async function createEncryptedSession(input: {
 			(archived_at IS NOT NULL) AS is_archived
 	`;
 		if (input.options) await saveSessionOptions(tx, input.id, input.ownerUserId, input.options);
+		if (input.options?.attention === 'problem') {
+			await enqueueNotification(tx, {
+				userId: input.ownerUserId,
+				sessionId: input.id,
+				kind: 'problem'
+			});
+		}
 		return rows[0];
 	});
 }
@@ -938,7 +955,8 @@ export async function createAgentApiToken(input: {
 			encrypted_token,
 			created_at,
 			last_used_at,
-			revoked_at
+			revoked_at,
+			muted
 	`;
 	return rows[0];
 }
@@ -955,11 +973,27 @@ export async function listAgentApiTokensForUser(userId: string): Promise<AgentAp
 			encrypted_token,
 			created_at,
 			last_used_at,
-			revoked_at
+			revoked_at,
+			muted
 		FROM agent_api_tokens
 		WHERE user_id = ${userId} AND revoked_at IS NULL
 		ORDER BY created_at DESC
 	`;
+}
+
+export async function setAgentTokenMuted(
+	userId: string,
+	tokenId: string,
+	muted: boolean
+): Promise<boolean> {
+	await ensureSchema();
+	const rows = await getDb()`
+		UPDATE agent_api_tokens
+		SET muted = ${muted}
+		WHERE id = ${tokenId} AND user_id = ${userId} AND revoked_at IS NULL
+		RETURNING id
+	`;
+	return rows.length > 0;
 }
 
 export async function revokeAgentApiToken(userId: string, tokenId: string): Promise<boolean> {

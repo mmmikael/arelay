@@ -12,7 +12,7 @@ import {
 	claimDaily,
 	claimDueNotifications,
 	closeNotifications,
-	countStillWaiting,
+	countStillNeeded,
 	dailyCounts,
 	deleteOldNotifications,
 	getNotificationPreferences,
@@ -41,7 +41,7 @@ async function notifyUser(
 	const [email, preferences, count] = await Promise.all([
 		getNotificationUserEmail(userId),
 		getNotificationPreferences(userId),
-		countStillWaiting(items.map((item) => item.session_id))
+		countStillNeeded(items.map((item) => item.session_id))
 	]);
 	if (!email || !count || !isNotificationRecipientAllowed(email)) {
 		await closeNotifications(ids, false);

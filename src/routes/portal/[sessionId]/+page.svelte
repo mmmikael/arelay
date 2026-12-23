@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
 	import { replaceState } from '$app/navigation';
 	import { navigating, page } from '$app/stores';
 	import { fetchAndDecryptArtifactBytes } from '$lib/artifact-bytes';
@@ -255,7 +256,7 @@
 </script>
 
 <svelte:head>
-	<title>{sessionTitle} — Agent Relay</title>
+	<title>{needsYouTitlePrefix(data.sessions)}{sessionTitle} — Agent Relay</title>
 </svelte:head>
 
 <svelte:window onkeydown={handleKeydown} />

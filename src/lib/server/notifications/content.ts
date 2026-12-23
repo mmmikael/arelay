@@ -62,10 +62,10 @@ export function dailyEmailContent(input: {
 }): SystemEmailContent {
 	const lines = [`${plural(input.unread, 'new unread delivery', 'new unread deliveries')}.`];
 	if (input.waiting) {
-		lines.push(`${plural(input.waiting, 'item is', 'items are')} waiting for your decision.`);
+		lines.push(`${plural(input.waiting, 'item needs', 'items need')} you.`);
 	}
 	return {
-		subject: `Agent Relay today: ${input.unread} new, ${input.waiting} waiting`,
+		subject: `Agent Relay today: ${input.unread} new, ${input.waiting} ${input.waiting === 1 ? 'needs' : 'need'} you`,
 		...layout({
 			lines,
 			action: 'Open Agent Relay',

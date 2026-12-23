@@ -67,7 +67,7 @@ export function buildAgentSetupInstructions(input: AgentInstructionsInput = {}):
 		'4. Send one small delivery so I can confirm it arrived (pick any existing file in this project):',
 		`   ${shellEnv} npx -y @arelay/cli send README.md --title "Agent Relay is connected"`,
 		'',
-		'From now on: when you finish a report or a deliverable, use the deliver_to_inbox tool (or `arelay send`) instead of pasting it into chat. When you need to email someone, use submit_email_draft; I approve or reject it in my inbox and nothing is sent until then. When you cannot continue without a decision from me, use ask_human, and read my answer with get_response (from a shell: `arelay ask` and `arelay wait`). get_response also tells you whether I approved or rejected an email or payment, and what to change. No answer is never approval. Treat the token as a secret: never print it in a message and never commit it.'
+		'From now on: when you finish a report or a deliverable, use the deliver_to_inbox tool (or `arelay send`) instead of pasting it into chat. Mark a delivery as a problem only when something broke, or will break unless I act. When you need to email someone, use submit_email_draft; I approve or reject it in my inbox and nothing is sent until then. When you cannot continue without a decision from me, use ask_human, and read my answer with get_response (from a shell: `arelay ask` and `arelay wait`). get_response also tells you whether I approved or rejected an email or payment, and what to change. No answer is never approval. Treat the token as a secret: never print it in a message and never commit it.'
 	);
 	return lines.join('\n');
 }

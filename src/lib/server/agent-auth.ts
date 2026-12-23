@@ -2,7 +2,7 @@ import {
 	getUserByActiveAgentTokenHash,
 	hashAgentToken,
 	markAgentTokenUsed,
-	type User
+	type AgentApiTokenAuthResult
 } from '$lib/server/db';
 import { rootLogger } from '$lib/server/logger';
 
@@ -15,7 +15,7 @@ export function readBearerToken(request: Request): string | null {
 	return token || null;
 }
 
-export async function resolveAgentUser(request: Request): Promise<User | null> {
+export async function resolveAgent(request: Request): Promise<AgentApiTokenAuthResult | null> {
 	const token = readBearerToken(request);
 	if (!token) return null;
 
@@ -26,5 +26,5 @@ export async function resolveAgentUser(request: Request): Promise<User | null> {
 		log.warn({ err, tokenId: result.tokenId }, 'failed to update token last_used_at');
 	});
 
-	return result.user;
+	return result;
 }

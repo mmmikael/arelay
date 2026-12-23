@@ -2,7 +2,7 @@ import { redirect, type Handle, type HandleServerError, type ServerInit } from '
 import { dev } from '$app/environment';
 import type { ResolveOptions } from '@sveltejs/kit';
 import { enforcePublicAuthIpRateLimit, isPublicAuthPath } from '$lib/server/auth-rate-limit';
-import { readBearerToken, resolveAgentUser } from '$lib/server/agent-auth';
+import { readBearerToken, resolveAgent } from '$lib/server/agent-auth';
 import {
 	peekFailedAgentAuthIpRateLimit,
 	recordFailedAgentAuthIpRateLimit
@@ -187,11 +187,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 			return rejectFailedAgentAuth(ctx, clientIp);
 		}
 
-		const agentUser = await resolveAgentUser(event.request);
-		if (!agentUser) {
+		const agent = await resolveAgent(event.request);
+		if (!agent) {
 			return rejectFailedAgentAuth(ctx, clientIp);
 		}
-		event.locals.agentUser = agentUser;
+		event.locals.agentUser = agent.user;
+		event.locals.agentTokenId = agent.tokenId;
 		const startedAt = Date.now();
 		const response = await resolve(event);
 		return finishResponse(response, ctx, { startedAt });

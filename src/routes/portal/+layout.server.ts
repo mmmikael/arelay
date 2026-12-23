@@ -150,7 +150,8 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
 			name: token.name,
 			encryptedToken: token.encrypted_token,
 			createdAt: token.created_at,
-			lastUsedAt: token.last_used_at
+			lastUsedAt: token.last_used_at,
+			muted: token.muted
 		})),
 		passkeys: passkeys.map((passkey) => ({
 			id: passkey.id,
