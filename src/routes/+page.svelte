@@ -3,7 +3,6 @@
 	import { browser } from '$app/environment';
 	import { forgetKeyIfSignedOut } from '$lib/stay-unlocked';
 	import { onMount } from 'svelte';
-	import { fade } from 'svelte/transition';
 	import {
 		startAuthentication,
 		startRegistration,
@@ -32,18 +31,16 @@
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import Bot from '@lucide/svelte/icons/bot';
 	import FileText from '@lucide/svelte/icons/file-text';
-	import FileCode from '@lucide/svelte/icons/file-code';
-	import Mail from '@lucide/svelte/icons/mail';
-	import Activity from '@lucide/svelte/icons/activity';
 	import Github from '@lucide/svelte/icons/github';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question';
+	import Reply from '@lucide/svelte/icons/reply';
 	import Rocket from '@lucide/svelte/icons/rocket';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import ClipboardCopy from '@lucide/svelte/icons/clipboard-copy';
-	import CreditCard from '@lucide/svelte/icons/credit-card';
 	import { PRIVACY_VERSION, TERMS_VERSION } from '$lib/legal';
 	import { buildAgentSetupInstructions } from '$lib/agent-instructions';
 
@@ -77,52 +74,44 @@
 		}
 	}
 
-	const deliveries = [
+	/** One task from question to result. */
+	const story = [
 		{
-			icon: Mail,
-			title: 'Intro email to investor',
-			files: 'draft.html · to: sam@fund.vc',
-			status: 'Awaiting approval',
+			icon: MessageCircleQuestion,
+			title: 'Deploy the new checkout today?',
+			detail: 'Claude Code · tests pass, two carts are open',
+			status: 'Needs you',
 			tone: 'review'
+		},
+		{
+			icon: Reply,
+			title: 'Wait until tonight, after 22:00',
+			detail: 'You · from your phone',
+			status: 'Answered',
+			tone: 'info'
 		},
 		{
 			icon: FileText,
-			title: 'Weekly sales report',
-			files: 'report.md · metrics.csv',
-			status: 'Delivered',
-			tone: 'ok'
-		},
-		{
-			icon: CreditCard,
-			title: 'Renew domain registration',
-			files: 'spend request · $12.99',
-			status: 'Awaiting approval',
-			tone: 'review'
-		},
-		{
-			icon: FileCode,
-			title: 'Overnight repo audit',
-			files: 'audit.md · 2 findings',
-			status: 'Delivered',
-			tone: 'ok'
-		},
-		{
-			icon: Activity,
-			title: 'Server health check',
-			files: 'status.html',
+			title: 'New checkout is live',
+			detail: 'Claude Code · deployed 22:04 · summary.md',
 			status: 'Delivered',
 			tone: 'ok'
 		}
 	];
-	let deliveryIndex = $state(0);
+	/** How much of the story is shown. All of it without scripts or motion. */
+	let storyStep = $state(story.length - 1);
 
 	const staleKeyForgotten = browser ? forgetKeyIfSignedOut() : Promise.resolve();
 
 	onMount(() => {
 		if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+		storyStep = 0;
+		let tick = 0;
+		// The full story stays on screen for twice as long as each step.
 		const id = setInterval(() => {
-			deliveryIndex = (deliveryIndex + 1) % deliveries.length;
-		}, 3500);
+			tick = (tick + 1) % (story.length + 1);
+			storyStep = Math.min(tick, story.length - 1);
+		}, 2800);
 		return () => clearInterval(id);
 	});
 
@@ -334,9 +323,9 @@
 </script>
 
 <svelte:head>
-	<title>Agent Relay — Where your AI agents ask permission</title>
-	<meta property="og:title" content="Agent Relay — Where your AI agents ask permission" />
-	<meta name="twitter:title" content="Agent Relay — Where your AI agents ask permission" />
+	<title>Agent Relay — See only what needs you</title>
+	<meta property="og:title" content="Agent Relay — See only what needs you" />
+	<meta name="twitter:title" content="Agent Relay — See only what needs you" />
 </svelte:head>
 
 <div class="login-page">
@@ -371,13 +360,13 @@
 		<section class="login-story">
 			<p class="login-eyebrow">
 				<span aria-hidden="true"></span>
-				The approval layer for AI agents
+				The inbox for your AI agents
 			</p>
-			<h1>Where your AI agents ask permission.</h1>
+			<h1>Your agents work all day. See only what needs you.</h1>
 			<p class="login-intro">
-				Agents draft emails, request spend, and deliver finished work into a private encrypted
-				inbox. Nothing leaves, sends, or charges until you approve it. Your agent never gets your
-				email account or your card.
+				Agents ask you questions, draft emails, request payments and deliver finished work. What
+				needs you comes first, and your answer goes straight back to the agent. Nothing sends or
+				charges until you approve it.
 			</p>
 			<ul class="login-proof" aria-label="Agent Relay features">
 				<li><ShieldCheck class="h-4 w-4 text-emerald-600" />You approve every send</li>
@@ -583,11 +572,11 @@
 		<div
 			class="relay-visual"
 			role="img"
-			aria-label="An agent's request travelling encrypted to your inbox, where you approve it"
+			aria-label="An agent asks whether to deploy, you answer from your phone, and it delivers the finished result"
 		>
 			<div class="relay-visual-inner" aria-hidden="true">
 				<div class="relay-status">
-					<span>Delivery route</span>
+					<span>One task</span>
 					<span><i></i>Channel ready</span>
 				</div>
 
@@ -604,23 +593,22 @@
 					<div class="relay-connection"><span></span></div>
 					<div class="relay-node relay-node-inbox">
 						<div class="relay-node-icon"><Inbox class="h-5 w-5" /></div>
-						<span>You approve</span>
+						<span>You decide</span>
 					</div>
 				</div>
 
-				<div class="delivery-rotator">
-					{#key deliveryIndex}
-						{@const d = deliveries[deliveryIndex]}
-						{@const Icon = d.icon}
-						<div class="delivery-preview" in:fade={{ duration: 450 }} out:fade={{ duration: 450 }}>
+				<div class="story">
+					{#each story as step, index (step.title)}
+						{@const Icon = step.icon}
+						<div class="delivery-preview" class:story-waiting={index > storyStep}>
 							<div class="delivery-file"><Icon class="h-5 w-5" /></div>
 							<div class="min-w-0 flex-1">
-								<p>{d.title}</p>
-								<span>{d.files}</span>
+								<p>{step.title}</p>
+								<span>{step.detail}</span>
 							</div>
-							<strong class="delivery-status-{d.tone}">{d.status}</strong>
+							<strong class="delivery-status-{step.tone}">{step.status}</strong>
 						</div>
-					{/key}
+					{/each}
 				</div>
 			</div>
 		</div>
@@ -1122,14 +1110,18 @@
 		white-space: nowrap;
 	}
 
-	.delivery-rotator {
-		height: 4rem;
-		position: relative;
+	.story {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.5rem;
 	}
 
-	.delivery-rotator .delivery-preview {
-		inset: 0;
-		position: absolute;
+	.story .delivery-preview {
+		transition: opacity 450ms ease;
+	}
+
+	.story-waiting {
+		opacity: 0.12;
 	}
 
 	.delivery-preview strong {
@@ -1142,6 +1134,11 @@
 	.delivery-status-ok {
 		background: #d1fae5;
 		color: #047857;
+	}
+
+	.delivery-status-info {
+		background: #dbeafe;
+		color: #1d4ed8;
 	}
 
 	.delivery-status-review {

@@ -26,10 +26,10 @@ So Glama unblocks the largest listing. Two steps:
 
 1. Submit the server at <https://glama.ai/mcp/servers>. Their check only requires the
    server to start and answer introspection — `npx -y @arelay/cli mcp` responds to
-   `initialize` and `tools/list` with all four tools and **without** `ARELAY_TOKEN`
+   `initialize` and `tools/list` with all six tools and **without** `ARELAY_TOKEN`
    set, so it passes as-is. A Dockerfile is added on Glama's side, not in this repo.
    If Glama asks for a Dockerfile, this one is verified to pass the check — built and
-   probed locally, it answers `initialize` and `tools/list` with all four tools and no
+   probed locally, it answers `initialize` and `tools/list` with all six tools and no
    credentials:
 
    ```dockerfile
@@ -71,18 +71,22 @@ implemented.
 
 **One line (under 100 chars, matches `server.json`):**
 
-> End-to-end encrypted inbox where AI agents deliver files and request human approval.
+> Encrypted inbox where AI agents ask questions, deliver files and request human approval.
 
 **Short paragraph:**
 
-> Agent Relay is a private, end-to-end encrypted inbox for the work your AI agents
-> finish. Agents deliver reports, files and rendered artifacts over HTTP or MCP, and can
-> submit outbound email or spend for a human to approve before anything is sent or
-> charged. Content is decrypted in your browser, never on the server. Sign-in is by
-> passkey, with no passwords. MIT licensed and self-hostable, or hosted at arelay.app.
+> Your agents work all day. Agent Relay shows you only what needs you. Agents ask questions
+> and read your answers, deliver reports and files, and submit outbound email or payments
+> for you to approve before anything is sent or charged. It works over MCP or HTTP. Content
+> is end-to-end encrypted and decrypted in your browser, except that an email or payment is
+> shown to the server in the request that sends it. Sign-in is by passkey. MIT licensed and
+> self-hostable, or hosted at arelay.app.
 
-**Tools:** `deliver_to_inbox`, `list_inbox_sessions`, `submit_email_draft`,
-`submit_spend_request`
+Agents can send email with the user's approval. They cannot read the user's mailbox, so never
+describe this as mailbox access.
+
+**Tools:** `deliver_to_inbox`, `ask_human`, `get_response`, `submit_email_draft`,
+`submit_spend_request`, `list_inbox_sessions`
 
 **Install:** `npx -y @arelay/cli mcp` with `ARELAY_TOKEN` from Account → Agent tokens
 

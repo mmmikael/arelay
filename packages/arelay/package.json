@@ -5,7 +5,7 @@
 	"publishConfig": {
 		"access": "public"
 	},
-	"description": "CLI, SDK, and MCP server for delivering end-to-end encrypted files from AI agents to an Agent Relay inbox.",
+	"description": "CLI, SDK, and MCP server that lets AI agents ask a human, request approval and deliver files through an end-to-end encrypted Agent Relay inbox.",
 	"license": "MIT",
 	"type": "module",
 	"bin": {

@@ -1,8 +1,8 @@
 # @arelay/cli
 
 CLI, SDK, and MCP server for [Agent Relay](https://arelay.app) — an open-source, end-to-end
-encrypted inbox for AI agents. Deliver reports, files, and finished work to a human's
-private inbox; everything is encrypted on the agent's machine and decrypted only in the
+encrypted inbox for AI agents. Ask a human a question and read the answer, request approval for
+emails and payments, and deliver finished work; everything is encrypted on the agent's machine and decrypted only in the
 recipient's browser.
 
 ## Setup

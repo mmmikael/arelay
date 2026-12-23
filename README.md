@@ -8,13 +8,13 @@
 [![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](https://svelte.dev/)
 [![Website](https://img.shields.io/badge/website-arelay.app-blue)](https://arelay.app)
 
-Agent Relay is where your AI agents ask permission. Agents draft emails, request spend, and
-deliver finished work into a private, end-to-end encrypted inbox; nothing leaves, sends, or
-charges until you approve it. Anything that can make HTTP requests can use it — Cursor,
+Your agents work all day. Agent Relay shows you only what needs you. Agents ask questions,
+draft emails, request payments and deliver finished work into a private, end-to-end encrypted
+inbox. Your answers go straight back to them, and nothing sends or charges until you approve it. Anything that can make HTTP requests can use it — Cursor,
 Codex, Claude Code, cron jobs, webhooks, or your own backend — and it is open source under
 MIT, so you can run it yourself.
 
-![An encrypted delivery arriving in the Agent Relay inbox and the report opening in the preview pane](docs/demo.gif)
+![An agent asks whether to deploy, the user answers in Agent Relay, and the finished result arrives](docs/demo.gif)
 
 An optional **Email Review Relay** plugin adds a human-in-the-loop outbound email path: agents submit
 encrypted drafts, you preview them in the same inbox, then approve or reject before anything
@@ -112,7 +112,8 @@ npx -y @arelay/cli send report.md --title "Q2 revenue report"
 ```
 
 Or register it as an MCP server so agents can deliver work natively
-(`deliver_to_inbox`, `list_inbox_sessions`, `submit_email_draft` tools):
+(`deliver_to_inbox`, `ask_human`, `get_response`, `submit_email_draft`, `submit_spend_request`
+and `list_inbox_sessions` tools):
 
 ```bash
 # Claude Code
@@ -183,8 +184,13 @@ API details and self-host setup: [Plugins](#plugins).
 
 ### Features
 
-- Mobile-friendly email-style inbox
+- What needs you comes first; recurring jobs fold into one row, and a daily brief sums up the rest
 - Email Review Relay: agents draft outbound mail; you approve before send
+- Approval rules, encrypted and checked in your browser: requests within your limits are grouped so
+  you can approve them in one step. Nothing is approved without you
+- Passkey-signed approvals: the signature covers exactly what is sent or paid. Always on for
+  payments, optional for email
+- Approval history with CSV and JSON export
 - Artifact preview and download (text, Markdown, HTML, PDF, images)
 - Sandboxed HTML/Markdown preview (remote images blocked until you load them)
 - End-to-end encrypted deliveries only

@@ -26,7 +26,13 @@ Founding is a lifetime license: Pro entitlements with `plan_source = 'lifetime'`
 never downgraded by subscription lifecycle events. A full refund of the founding
 payment (`charge.refunded` with `refunded: true` and no invoice) revokes it.
 
-Entitlements are enforced server-side in `src/lib/billing/plans.ts` (limits) and
+Paid plans also include approval rules, the daily brief's updates, folded recurring jobs and
+approval history export (`hasProFeatures` in `src/lib/billing/plans.ts`). Rules are refused by the
+server on the free plan; the others are display features, because the browser holds the data
+either way. Safety features such as signed approvals and notifications are on every plan, and a
+server without billing has everything.
+
+Storage limits are enforced server-side in `src/lib/billing/plans.ts` (limits) and
 `src/lib/server/storage-quota.ts` (checks). The plan lives in the `billing_accounts`
 table, written only by the Stripe webhook handler.
 
