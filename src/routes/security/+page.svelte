@@ -105,9 +105,10 @@
 					produce: ciphertext and this metadata.
 				</p>
 				<p>
-					Notification emails are built from this metadata alone. They say how many items are
-					waiting and link to your inbox. They never contain a title, an agent name, a recipient or
-					an amount, because email is not end-to-end encrypted.
+					Notification emails and push messages are built from this metadata alone. They say how
+					many items are waiting and link to your inbox. They never contain a title, an agent name,
+					a recipient or an amount, because mail and push services sit in between. If you turn on
+					push, we store the address your browser's push service gave us for that device.
 				</p>
 			</section>
 

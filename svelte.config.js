@@ -12,6 +12,8 @@ const config = {
 			$plugins: 'src/plugins'
 		},
 		adapter: adapter({ out: 'build' }),
+		// Registered when someone turns on push notifications, not for every visitor.
+		serviceWorker: { register: false },
 		csp: {
 			mode: 'auto',
 			directives: {

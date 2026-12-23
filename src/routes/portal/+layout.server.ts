@@ -27,7 +27,7 @@ import { inboxVersionFromStats } from '$lib/inbox-version';
 import { isPlanId, planLimits } from '$lib/billing/plans';
 import { isBillingEnabled } from '$lib/server/billing/config';
 import { getBillingAccount } from '$lib/server/billing/db';
-import { areNotificationsEnabled } from '$lib/server/notifications/config';
+import { areNotificationsEnabled, pushConfig } from '$lib/server/notifications/config';
 import { getNotificationPreferences } from '$lib/server/notifications/db';
 
 type EmailDraftSummaryMap = Record<
@@ -113,6 +113,7 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
 		spendRequestSummaries,
 		/** Null when this server does not send notifications. */
 		notifications,
+		pushPublicKey: pushConfig()?.publicKey ?? null,
 		e2eeConfigured,
 		plugins: {
 			emailReviewRelay: emailReviewRelayEnabled,

@@ -560,6 +560,7 @@
 			<NotificationSettings
 				preferences={data.notifications}
 				email={data.currentUser?.email ?? ''}
+				pushPublicKey={data.pushPublicKey}
 			/>
 		{/if}
 

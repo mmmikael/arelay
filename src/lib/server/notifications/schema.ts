@@ -52,3 +52,22 @@ export const notificationOutbox = pgTable(
 		index('idx_notification_outbox_user_sent').on(table.userId, table.sentAt)
 	]
 );
+
+/** One browser on one device. The endpoint is a secret address at the browser's push service. */
+export const pushSubscriptions = pgTable(
+	'push_subscriptions',
+	{
+		id: uuid('id').primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull(),
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => [
+		uniqueIndex('idx_push_subscriptions_endpoint').on(table.endpoint),
+		index('idx_push_subscriptions_user').on(table.userId)
+	]
+);

@@ -6,7 +6,7 @@ import {
 	isNotificationRecipientAllowed,
 	notificationOrigin
 } from './config';
-import { attentionEmailContent, dailyEmailContent } from './content';
+import { attentionEmailContent, attentionMessage, dailyEmailContent } from './content';
 import { isDailyDue } from './daily';
 import {
 	claimDaily,
@@ -21,6 +21,7 @@ import {
 	retryNotifications,
 	type ClaimedNotification
 } from './db';
+import { sendPushToUser } from './push';
 import { createUnsubscribeToken, type UnsubscribeKind } from './unsubscribe';
 
 const POLL_MS = 30_000;
@@ -42,8 +43,15 @@ async function notifyUser(
 		getNotificationPreferences(userId),
 		countStillWaiting(items.map((item) => item.session_id))
 	]);
-	if (!email || !count || !preferences.approvalEmails || !isNotificationRecipientAllowed(email)) {
+	if (!email || !count || !isNotificationRecipientAllowed(email)) {
 		await closeNotifications(ids, false);
+		return;
+	}
+	// Only on the first try: a retry is for the email, and a second push would repeat itself.
+	const firstTry = items.every((item) => item.attempts === 1);
+	const pushed = firstTry ? await sendPushToUser(userId, attentionMessage(count)) : 0;
+	if (!preferences.approvalEmails) {
+		await closeNotifications(ids, pushed > 0);
 		return;
 	}
 	const stop = unsubscribe(origin, userId, 'approvals');
