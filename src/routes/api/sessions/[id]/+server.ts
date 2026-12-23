@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { isEmailReviewRelayEnabled } from '$lib/plugins';
 import { toSessionView } from '$lib/session-view';
 import {
 	deleteSession,
@@ -10,6 +11,8 @@ import {
 	setSessionReadState
 } from '$lib/server/db';
 import { deleteObjects } from '$lib/server/s3';
+import { emailCardSource } from '$plugins/email-review-relay/card';
+import { getEmailDraftBySessionId } from '$plugins/email-review-relay/server';
 
 export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	const sessionId = params.id;
@@ -78,5 +81,14 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		return json({ error: 'Session not found' }, { status: 404 });
 	}
 
-	return json({ session: toSessionView(session), artifacts });
+	const emailDraft =
+		session.delivery_type === 'email_draft' && isEmailReviewRelayEnabled()
+			? await getEmailDraftBySessionId(session.id, locals.user!.id)
+			: null;
+
+	return json({
+		session: toSessionView(session),
+		artifacts,
+		emailCard: emailDraft && emailCardSource(emailDraft)
+	});
 };

@@ -249,8 +249,10 @@
 		session: SessionRow,
 		emailDraft: EmailDraftSummary | undefined
 	): string | null {
-		if (emailDraft) return EMAIL_DRAFT_SIDEBAR_DESCRIPTION;
-		return sessionMeta(session).summary;
+		const meta = sessionMeta(session);
+		// Locked, or the email could not be read.
+		if (emailDraft && !meta.recipient) return EMAIL_DRAFT_SIDEBAR_DESCRIPTION;
+		return meta.summary;
 	}
 
 	function iconContainerClass(iconKind: SidebarSessionIcon): string {
@@ -1052,6 +1054,20 @@
 											<span class="block h-2.5 rounded bg-slate-100 dark:bg-slate-800"></span>
 											<span class="block h-2.5 w-2/3 rounded bg-slate-100 dark:bg-slate-800"></span>
 										</span>
+									{:else if meta.recipient}
+										<span
+											class="mt-0.5 block truncate text-[13px] leading-5 text-slate-600 dark:text-slate-300"
+											title={meta.recipient}
+										>
+											<span class="text-slate-400 dark:text-slate-500">To</span>
+											{meta.recipient}
+										</span>
+										{#if summary}
+											<span
+												class="block truncate text-[13px] leading-5 text-slate-500 dark:text-slate-400"
+												>{summary}</span
+											>
+										{/if}
 									{:else if summary}
 										<span
 											class="mt-0.5 line-clamp-2 break-words text-[13px] leading-5 text-slate-600 dark:text-slate-300"

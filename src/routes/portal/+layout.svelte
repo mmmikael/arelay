@@ -7,7 +7,11 @@
 	import PortalE2eeShell from '$lib/components/portal/PortalE2eeShell.svelte';
 	import PortalInboxSidebar from '$lib/components/portal/PortalInboxSidebar.svelte';
 	import PortalShellHeader from '$lib/components/portal/PortalShellHeader.svelte';
-	import { createExcerptLoader, isPlaceholderSummary } from '$lib/portal/delivery-excerpt';
+	import {
+		createExcerptLoader,
+		isPlaceholderSummary,
+		type Excerpt
+	} from '$lib/portal/delivery-excerpt';
 	import type { SidebarDecryptedMeta } from '$lib/portal/sidebar-types';
 	import { INBOX_POLL_INVALIDATIONS } from '$lib/portal/inbox-poll-invalidations';
 	import {
@@ -59,31 +63,46 @@
 		return [...ids];
 	});
 
-	// Sessions without a real summary show the opening of their document instead.
-	let excerpts = $state.raw<Record<string, string | null>>({});
-	const loadExcerpts = createExcerptLoader((key, excerpt) => {
-		excerpts = { ...excerpts, [key]: excerpt };
-	});
+	// Emails show their recipient and message, and sessions without a real summary
+	// the opening of their document.
+	let excerpts = $state.raw<Record<string, { key: string; excerpt: Excerpt | null }>>({});
+	let loadExcerpts = newExcerptLoader();
+
+	function newExcerptLoader() {
+		const loader = createExcerptLoader(({ sessionId, key }, excerpt) => {
+			// Skip results from before a lock, and of a version since replaced.
+			if (loader !== loadExcerpts) return;
+			const session = sessionsNeedingExcerpt.find(({ id }) => id === sessionId);
+			if (!session || excerptKey(session) !== key) return;
+			excerpts = { ...excerpts, [sessionId]: { key, excerpt } };
+		});
+		return loader;
+	}
+
 	const excerptKey = (session: LayoutData['sessions'][number]) =>
-		`${session.id}|${new Date(session.updated_at).getTime()}`;
+		[
+			session.id,
+			new Date(session.updated_at).getTime(),
+			new Date(data.emailDraftSummaries[session.id]?.updated_at ?? 0).getTime()
+		].join('|');
 	const sessionsNeedingExcerpt = $derived(
-		data.sessions.filter(
-			(session) =>
-				decryptedSessions[session.id] &&
-				isPlaceholderSummary(decryptedSessions[session.id].summary) &&
-				!data.emailDraftSummaries[session.id] &&
-				!data.spendRequestSummaries[session.id] &&
-				(session.artifact_count ?? 0) > 0
-		)
+		data.sessions.filter((session) => {
+			const meta = decryptedSessions[session.id];
+			if (!meta || data.spendRequestSummaries[session.id]) return false;
+			if (data.emailDraftSummaries[session.id]) return true;
+			return isPlaceholderSummary(meta.summary) && (session.artifact_count ?? 0) > 0;
+		})
 	);
 	const sidebarMetas = $derived.by(() => {
 		const metas: Record<string, SidebarDecryptedMeta> = { ...decryptedSessions };
 		for (const session of sessionsNeedingExcerpt) {
-			const excerpt = excerpts[excerptKey(session)];
+			// While a newer version loads, the previous text stays.
+			const loaded = excerpts[session.id];
 			metas[session.id] = {
 				...metas[session.id],
-				summary: excerpt ?? null,
-				summaryPending: excerpt === undefined
+				summary: loaded?.excerpt?.text ?? null,
+				recipient: loaded?.excerpt?.recipient,
+				summaryPending: !loaded
 			};
 		}
 		return metas;
@@ -91,7 +110,12 @@
 
 	$effect(() => {
 		const privateKey = $e2eePrivateKey;
-		if (!privateKey) return;
+		if (!privateKey) {
+			// Locked: keep no decrypted text.
+			excerpts = {};
+			loadExcerpts = newExcerptLoader();
+			return;
+		}
 		const visible = new Set(visibleSessionIds);
 		loadExcerpts(
 			sessionsNeedingExcerpt

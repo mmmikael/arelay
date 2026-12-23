@@ -1,5 +1,6 @@
 import { fetchAndDecryptArtifactBytes, type ArtifactBytesSource } from '$lib/artifact-bytes';
 import { decryptString, type EncryptedEnvelope } from '$lib/e2ee';
+import { decryptEmailCard, type EmailCardSource } from '$lib/portal/email-excerpt';
 import type { Token, Tokens } from 'marked';
 
 const MAX_EXCERPT_LENGTH = 180;
@@ -74,12 +75,28 @@ type Artifact = ArtifactBytesSource & {
 	encrypted_filename: EncryptedEnvelope | null;
 };
 
-/** What to show for a delivery without a summary: its opening text, else its file names. */
-async function loadExcerpt(sessionId: string, privateKey: CryptoKey): Promise<string | null> {
+export type Excerpt = { text: string | null; recipient?: string };
+
+/** What to show for an email, or for a delivery without a summary. */
+async function loadExcerpt(sessionId: string, privateKey: CryptoKey): Promise<Excerpt | null> {
 	const response = await fetch(`/api/sessions/${sessionId}`);
 	if (!response.ok) throw new Error(`Could not load session: ${response.status}`);
-	const { artifacts } = (await response.json()) as { artifacts: Artifact[] };
+	const { artifacts, emailCard } = (await response.json()) as {
+		artifacts: Artifact[];
+		emailCard?: EmailCardSource | null;
+	};
+	if (emailCard) {
+		const email = await decryptEmailCard(emailCard, privateKey);
+		return email && { ...email, text: email.text && shorten(email.text) };
+	}
+	return { text: await artifactsExcerpt(artifacts, privateKey) };
+}
 
+/** The opening text of the first readable file, else the file names. */
+async function artifactsExcerpt(
+	artifacts: Artifact[],
+	privateKey: CryptoKey
+): Promise<string | null> {
 	const names: string[] = [];
 	for (const artifact of artifacts.slice(0, MAX_FILES)) {
 		if (!artifact.encrypted_filename) continue;
@@ -106,7 +123,7 @@ export type ExcerptRequest = { sessionId: string; key: string };
  * queue, so scrolling past a session does not load it. A failed load is reported as null.
  */
 export function createExcerptLoader(
-	onLoaded: (key: string, excerpt: string | null) => void,
+	onLoaded: (request: ExcerptRequest, excerpt: Excerpt | null) => void,
 	load = loadExcerpt
 ) {
 	const started = new Set<string>();
@@ -127,7 +144,7 @@ export function createExcerptLoader(
 				})
 				.then((excerpt) => {
 					active--;
-					onLoaded(request.key, excerpt);
+					onLoaded(request, excerpt);
 					next(privateKey);
 				});
 		}
