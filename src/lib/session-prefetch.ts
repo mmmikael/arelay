@@ -2,6 +2,7 @@ import { preloadData } from '$app/navigation';
 import { fetchAndDecryptArtifactBytes } from '$lib/artifact-bytes';
 import { decryptEmailDraftFields } from '$lib/email-draft-decrypt';
 import { decryptString, type EncryptedEnvelope } from '$lib/e2ee';
+import { MAX_AUTO_OPEN_BYTES } from '$lib/portal/session-files';
 import { decryptEncryptedSessionMeta } from '$lib/session-detail-decrypt';
 import {
 	forgetSessionDetailCache,
@@ -14,7 +15,6 @@ import {
 import type { EmailDraftRecord } from '$plugins/email-review-relay/types';
 
 const MAX_ARTIFACT_WARM_CONCURRENCY = 2;
-const MAX_ARTIFACT_PREFETCH_BYTES = 8 * 1024 * 1024;
 
 type PrefetchArtifact = {
 	id: string;
@@ -130,8 +130,7 @@ export async function warmArtifactBytes(
 	cancelled: () => boolean
 ) {
 	const warmTargets = artifacts.filter(
-		(artifact) =>
-			artifact.encrypted_payload && Number(artifact.size_bytes) <= MAX_ARTIFACT_PREFETCH_BYTES
+		(artifact) => artifact.encrypted_payload && Number(artifact.size_bytes) <= MAX_AUTO_OPEN_BYTES
 	);
 
 	let index = 0;

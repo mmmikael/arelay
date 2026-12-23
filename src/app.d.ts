@@ -4,6 +4,9 @@ import type { Logger } from 'pino';
 
 declare global {
 	namespace App {
+		interface PageState {
+			fileId?: string;
+		}
 		interface Locals {
 			authenticated: boolean;
 			user: User | null;
