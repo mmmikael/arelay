@@ -3,20 +3,23 @@
 	import { onMount, untrack } from 'svelte';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import {
+		assertPayable,
+		loadSpend,
 		prepareEmail,
-		processDrafts,
+		processItems,
 		sendPreparedEmail,
-		type PreparedEmail
-	} from '$lib/bulk-email-approval';
+		sendPreparedSpend,
+		type PreparedItem
+	} from '$lib/bulk-approval';
+	import { formatSpendAmount } from '$lib/spend-request-status';
 	import { toEmailPreviewHtmlDocument } from '$lib/preview-doc';
 	import { emailHtmlHasBlockedInteractivity } from '$lib/preview-sanitize';
 	import HtmlArtifactPreview from './HtmlArtifactPreview.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 
-	type Row = {
-		id: string;
-		title: string;
-		email?: PreparedEmail;
+	type Target = { id: string; title: string; kind: 'email' | 'spend' };
+	type Row = Target & {
+		item?: PreparedItem;
 		error?: string;
 		sent?: boolean;
 		sending?: boolean;
@@ -24,11 +27,14 @@
 
 	let {
 		targets,
-		skipped,
+		skipped = 0,
+		check,
 		onclose
 	}: {
-		targets: { id: string; title: string }[];
-		skipped: number;
+		targets: Target[];
+		skipped?: number;
+		/** Makes sure an item still matches the rules after it was read again. */
+		check?: (item: PreparedItem) => boolean;
 		onclose: (sent: string[]) => void;
 	} = $props();
 
@@ -39,9 +45,29 @@
 	let expanded = $state<string | null>(null);
 	let refreshError = $state('');
 	const controller = new AbortController();
-	const ready = $derived(rows.filter((row) => row.email && !row.sent && !row.error));
+	const ready = $derived(rows.filter((row) => row.item && !row.sent && !row.error));
 	const sent = $derived(rows.filter((row) => row.sent));
 	const errors = $derived(rows.filter((row) => row.error));
+	/** One amount per currency: they cannot be added up. */
+	const summary = $derived.by(() => {
+		const emails = ready.filter((row) => row.kind === 'email').length;
+		const totals = new Map<string, number>();
+		for (const { item } of ready) {
+			if (item?.kind !== 'spend') continue;
+			totals.set(item.currency, (totals.get(item.currency) ?? 0) + item.amountMinor);
+		}
+		const parts = [...totals].map(([currency, amount]) => formatSpendAmount(amount, currency));
+		return [
+			emails ? `Sends ${emails} ${emails === 1 ? 'email' : 'emails'}.` : '',
+			parts.length ? `Pays ${parts.join(' + ')} in total.` : ''
+		].join(' ');
+	});
+	function rowTitle({ item, title }: Row): string {
+		if (!item) return title;
+		return item.kind === 'email'
+			? item.bundle.subject
+			: `${formatSpendAmount(item.amountMinor, item.currency)} to ${item.payee}`;
+	}
 	const setError = (row: Row, message: string) => {
 		row.error = message;
 		row.sending = false;
@@ -50,11 +76,20 @@
 	onMount(() => {
 		dialog.showModal();
 		const key = $e2eePrivateKey;
-		void processDrafts(
+		const spend =
+			key && rows.some(({ kind }) => kind === 'spend') ? loadSpend(key, controller.signal) : null;
+		// Each row reports the failure; this only keeps it from counting as unhandled.
+		spend?.catch(() => undefined);
+		void processItems(
 			rows,
 			async (row) => {
-				if (!key) throw new Error('Unlock encryption to review this draft.');
-				row.email = await prepareEmail(row.id, key, controller.signal);
+				if (!key) throw new Error('Unlock encryption to review this.');
+				const item =
+					row.kind === 'email'
+						? await prepareEmail(row.id, key, controller.signal)
+						: assertPayable((await spend!).open.find(({ id }) => id === row.id));
+				if (check && !check(item)) throw new Error('No longer matches your rules.');
+				row.item = item;
 			},
 			setError,
 			controller.signal
@@ -76,17 +111,24 @@
 		if (phase !== 'review' || !ready.length || !publicKey || !$e2eePrivateKey) return;
 		phase = 'sending';
 		expanded = null;
-		await processDrafts(
+		await processItems(
 			ready,
 			async (row) => {
-				if (!row.email) return;
+				if (!row.item) return;
 				row.sending = true;
-				await sendPreparedEmail(row.email, publicKey);
+				if (row.item.kind === 'email') await sendPreparedEmail(row.item, publicKey);
+				else await sendPreparedSpend(row.item, publicKey);
 				row.sent = true;
 				row.sending = false;
 			},
 			setError
 		);
+		// Reviewed here, so it is not new anymore. Failing to say so changes nothing else.
+		await fetch('/api/sessions/read', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ ids: sent.map(({ id }) => id) })
+		}).catch(() => undefined);
 		try {
 			await Promise.all([invalidate('inbox:sessions'), invalidate('inbox:session')]);
 		} catch {
@@ -99,7 +141,7 @@
 
 <dialog
 	bind:this={dialog}
-	aria-labelledby="bulk-email-title"
+	aria-labelledby="bulk-title"
 	oncancel={(event) => {
 		event.preventDefault();
 		close();
@@ -108,20 +150,19 @@
 >
 	<div class="flex max-h-[85dvh] flex-col">
 		<header class="px-5 pt-5 pb-3">
-			<h2 id="bulk-email-title" class="text-lg font-semibold">
-				{phase === 'done' ? 'Delivery results' : 'Review email drafts'}
+			<h2 id="bulk-title" class="text-lg font-semibold">
+				{phase === 'done' ? 'Results' : 'Review and approve'}
 			</h2>
 			<p class="mt-1 text-sm text-slate-600 dark:text-slate-300" role="status">
 				{#if phase === 'loading'}
-					Opening drafts… {ready.length + errors.length} of {rows.length}
+					Opening… {ready.length + errors.length} of {rows.length}
 				{:else if phase === 'review'}
-					Each approved draft sends a separate email. {errors.length
-						? `${errors.length} unavailable.`
-						: ''}
+					{summary}
+					{errors.length ? `${errors.length} unavailable.` : ''}
 				{:else if phase === 'sending'}
-					Sending… {sent.length} sent
+					Working… {sent.length} done
 				{:else}
-					{sent.length} sent · {errors.length} unsuccessful or unconfirmed
+					{sent.length} done · {errors.length} unsuccessful or unconfirmed
 				{/if}
 				{#if skipped}{skipped} other selected {skipped === 1 ? 'session' : 'sessions'} excluded.{/if}
 			</p>
@@ -132,17 +173,21 @@
 			{#each rows as row (row.id)}
 				<li class="space-y-1 px-5 py-3 text-sm [overflow-wrap:anywhere]">
 					<div class="flex items-start justify-between gap-2">
-						<strong>{row.email?.bundle.subject ?? row.title}</strong>
+						<strong>{rowTitle(row)}</strong>
 						{#if row.sent}
-							<span class="text-emerald-700 dark:text-emerald-400">Sent</span>
+							<span class="text-emerald-700 dark:text-emerald-400"
+								>{row.kind === 'email' ? 'Sent' : 'Paid'}</span
+							>
 						{:else if row.sending}
-							<span>Sending…</span>
-						{:else if row.email?.retry && !row.error}
+							<span>{row.kind === 'email' ? 'Sending…' : 'Paying…'}</span>
+						{:else if row.item?.retry && !row.error}
 							<span class="shrink-0 text-amber-700 dark:text-amber-400">Retry</span>
 						{/if}
 					</div>
-					{#if row.email}
-						{@const bundle = row.email.bundle}
+					{#if row.item?.kind === 'spend'}
+						<p class="text-slate-600 dark:text-slate-300">{row.item.description}</p>
+					{:else if row.item}
+						{@const bundle = row.item.bundle}
 						<div class="text-slate-600 dark:text-slate-300">
 							<p>To: {bundle.to}</p>
 							{#if bundle.cc.length}<p>Cc: {bundle.cc.join(', ')}</p>{/if}
@@ -180,7 +225,7 @@
 			>
 			{#if phase === 'review' && ready.length}
 				<Button onclick={approve} disabled={!$e2eePrivateKey || !$e2eeConfig.publicKeyJwk}>
-					Approve and send {ready.length}
+					Approve {ready.length}
 				</Button>
 			{/if}
 		</footer>

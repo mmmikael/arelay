@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hasProFeatures } from '$lib/billing/plans';
 	import DailyBrief from '$lib/components/portal/DailyBrief.svelte';
 	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
 	import type { PageData } from './$types';
@@ -10,4 +11,4 @@
 	<title>{needsYouTitlePrefix(data.sessions)}Daily brief — Agent Relay</title>
 </svelte:head>
 
-<DailyBrief sessions={data.sessions} />
+<DailyBrief sessions={data.sessions} includesUpdates={hasProFeatures(data.billing)} />

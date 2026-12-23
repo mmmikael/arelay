@@ -7,6 +7,7 @@ export {
 	getSpendRequestBySessionId,
 	getSpendRequestStats,
 	getUserStripeCredentials,
+	listSpendForApproval,
 	listSpendRequestSummariesForUser,
 	saveSpendRequestReceipt,
 	transitionSpendRequestStatus,
@@ -14,6 +15,7 @@ export {
 } from './db';
 export { decryptStripeSecretKey, isStripeTestKey, isUserStripeConfigured } from './credentials';
 export { executeApprovedSpendRequest, validateStripeSecretKey } from './send';
+export type { SpendForApproval } from './db';
 export type {
 	EncryptedSpendRequestPayload,
 	SpendRequestApproveFields,

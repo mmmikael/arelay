@@ -17,7 +17,14 @@
 	type Session = BriefSession & { updated_at: string | Date };
 	type Group = ReturnType<typeof buildBrief<Session>>['updates'][number];
 
-	let { sessions }: { sessions: Session[] } = $props();
+	let {
+		sessions,
+		includesUpdates
+	}: {
+		sessions: Session[];
+		/** False on the hosted free plan: only what needs the user. */
+		includesUpdates: boolean;
+	} = $props();
 
 	const MAX_TITLES = 5;
 	const MARK_READ_CHUNK = 1000;
@@ -36,7 +43,9 @@
 		context.setBriefIds([
 			...brief.decisions.map(({ id }) => id),
 			...brief.problems.map(({ id }) => id),
-			...brief.updates.filter(showsSummary).map((group) => group.sessions[0].id)
+			...(includesUpdates ? brief.updates : [])
+				.filter(showsSummary)
+				.map((group) => group.sessions[0].id)
 		]);
 		return () => context.setBriefIds([]);
 	});
@@ -141,7 +150,12 @@
 	{@render section('Waiting for your decision', brief.decisions)}
 	{@render section('Problems', brief.problems)}
 
-	{#if updateCount}
+	{#if !includesUpdates}
+		<p class="mt-6 text-sm text-slate-500 dark:text-slate-400">
+			With <a class="underline underline-offset-2" href="/pricing">Pro</a>, this page also sums up
+			what is new from each agent and recurring job.
+		</p>
+	{:else if updateCount}
 		<section class="mt-6">
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">

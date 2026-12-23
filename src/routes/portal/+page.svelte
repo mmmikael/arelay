@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
+	import { hasProFeatures } from '$lib/billing/plans';
 	import DailyBrief from '$lib/components/portal/DailyBrief.svelte';
 	import type { PageData } from './$types';
 
@@ -12,7 +13,9 @@
 
 {#if data.sessions.length > 0}
 	<!-- Phones show the list here, and the brief at /portal/brief. -->
-	<div class="hidden sm:block"><DailyBrief sessions={data.sessions} /></div>
+	<div class="hidden sm:block">
+		<DailyBrief sessions={data.sessions} includesUpdates={hasProFeatures(data.billing)} />
+	</div>
 {:else}
 	<div class="hidden h-full sm:flex sm:items-center sm:justify-center">
 		<div

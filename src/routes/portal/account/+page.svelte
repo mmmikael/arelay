@@ -6,6 +6,7 @@
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { isUmamiOptedOut, setUmamiOptOut } from '$lib/umami-opt-out';
 	import AddPasskey from '$lib/components/portal/AddPasskey.svelte';
+	import ApprovalRules from '$lib/components/portal/ApprovalRules.svelte';
 	import NotificationSettings from '$lib/components/portal/NotificationSettings.svelte';
 	import RemovePasskey from '$lib/components/portal/RemovePasskey.svelte';
 	import PasskeyWarning from '$lib/components/portal/PasskeyWarning.svelte';
@@ -23,7 +24,7 @@
 	import ClipboardCopy from '@lucide/svelte/icons/clipboard-copy';
 	import { formatBytes } from '$lib/artifacts';
 	import { buildAgentSetupInstructions } from '$lib/agent-instructions';
-	import { PLAN_LABELS, isPaidPlan, isPlanId } from '$lib/billing/plans';
+	import { hasProFeatures, PLAN_LABELS, isPaidPlan, isPlanId } from '$lib/billing/plans';
 	import { CHANGE_STAY_UNLOCKED_KEY, type ChangeStayUnlocked } from '$lib/portal-context';
 	import {
 		DEFAULT_STAY_UNLOCKED_MS,
@@ -575,6 +576,19 @@
 					</div>
 				</div>
 			</section>
+		{/if}
+
+		{#if data.e2eeConfigured && (data.plugins.emailReviewRelay || data.plugins.spendReviewRelay)}
+			<ApprovalRules
+				encryptedRules={data.approvals.encryptedRules}
+				version={data.approvals.rulesVersion}
+				agents={data.agentTokens}
+				included={hasProFeatures(data.billing)}
+				kinds={[
+					...(data.plugins.spendReviewRelay ? (['spend'] as const) : []),
+					...(data.plugins.emailReviewRelay ? (['email'] as const) : [])
+				]}
+			/>
 		{/if}
 
 		{#if data.notifications}
