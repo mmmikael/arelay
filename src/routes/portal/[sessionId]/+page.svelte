@@ -18,6 +18,7 @@
 		emptySessionDetailViewState,
 		sessionDetailViewFromCache
 	} from '$lib/portal/session-detail-view-state';
+	import { isPlaceholderSummary } from '$lib/portal/delivery-excerpt';
 	import { initialFileId, openDocument } from '$lib/portal/session-files';
 	import { buildSessionActivityLines } from '$lib/session-activity';
 	import { getSessionDetailCache, sessionDetailCacheKey } from '$lib/session-detail-cache';
@@ -197,7 +198,10 @@
 	});
 
 	const sessionTitle = $derived(decryptedSession?.title ?? 'Encrypted delivery');
-	const sessionSummary = $derived(decryptedSession?.summary ?? null);
+	const sessionSummary = $derived.by(() => {
+		const summary = decryptedSession?.summary ?? null;
+		return isPlaceholderSummary(summary) ? null : summary;
+	});
 
 	const activityLines = $derived(
 		buildSessionActivityLines({

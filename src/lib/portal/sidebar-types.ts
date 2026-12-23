@@ -11,6 +11,8 @@ export const SIDEBAR_ARCHIVE_FILTER_ENABLED = true;
 export type SidebarDecryptedMeta = {
 	title: string;
 	summary: string | null;
+	/** The summary is being read from the delivered document. */
+	summaryPending?: boolean;
 	agentName?: string;
 	icon?: SidebarSessionIcon;
 };

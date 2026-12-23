@@ -7,6 +7,8 @@
 	import PortalE2eeShell from '$lib/components/portal/PortalE2eeShell.svelte';
 	import PortalInboxSidebar from '$lib/components/portal/PortalInboxSidebar.svelte';
 	import PortalShellHeader from '$lib/components/portal/PortalShellHeader.svelte';
+	import { createExcerptLoader, isPlaceholderSummary } from '$lib/portal/delivery-excerpt';
+	import type { SidebarDecryptedMeta } from '$lib/portal/sidebar-types';
 	import { INBOX_POLL_INVALIDATIONS } from '$lib/portal/inbox-poll-invalidations';
 	import {
 		loadSidebarSessionTitles,
@@ -55,6 +57,48 @@
 		add(pendingSessionId);
 		for (const id of visibleSessionIds) ids.add(id);
 		return [...ids];
+	});
+
+	// Sessions without a real summary show the opening of their document instead.
+	let excerpts = $state.raw<Record<string, string | null>>({});
+	const loadExcerpts = createExcerptLoader((key, excerpt) => {
+		excerpts = { ...excerpts, [key]: excerpt };
+	});
+	const excerptKey = (session: LayoutData['sessions'][number]) =>
+		`${session.id}|${new Date(session.updated_at).getTime()}`;
+	const sessionsNeedingExcerpt = $derived(
+		data.sessions.filter(
+			(session) =>
+				decryptedSessions[session.id] &&
+				isPlaceholderSummary(decryptedSessions[session.id].summary) &&
+				!data.emailDraftSummaries[session.id] &&
+				!data.spendRequestSummaries[session.id] &&
+				(session.artifact_count ?? 0) > 0
+		)
+	);
+	const sidebarMetas = $derived.by(() => {
+		const metas: Record<string, SidebarDecryptedMeta> = { ...decryptedSessions };
+		for (const session of sessionsNeedingExcerpt) {
+			const excerpt = excerpts[excerptKey(session)];
+			metas[session.id] = {
+				...metas[session.id],
+				summary: excerpt ?? null,
+				summaryPending: excerpt === undefined
+			};
+		}
+		return metas;
+	});
+
+	$effect(() => {
+		const privateKey = $e2eePrivateKey;
+		if (!privateKey) return;
+		const visible = new Set(visibleSessionIds);
+		loadExcerpts(
+			sessionsNeedingExcerpt
+				.filter((session) => visible.has(session.id))
+				.map((session) => ({ sessionId: session.id, key: excerptKey(session) })),
+			privateKey
+		);
 	});
 
 	async function logout() {
@@ -282,7 +326,7 @@
 				emailDraftSummaries={data.emailDraftSummaries}
 				cloudflareEmailConfigured={data.cloudflareEmail.configured}
 				spendRequestSummaries={data.spendRequestSummaries}
-				{decryptedSessions}
+				decryptedSessions={sidebarMetas}
 				{activeSessionId}
 				{navigatingToSessionId}
 				{showMobileDetail}
