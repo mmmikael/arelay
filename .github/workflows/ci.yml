@@ -71,3 +71,7 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/agent_relay_ci
         run: npm run db:smoke
+      - name: Database tests on the migrated database
+        env:
+          TEST_DB_URL: postgresql://postgres:postgres@localhost:5432/agent_relay_ci
+        run: npm run test:db

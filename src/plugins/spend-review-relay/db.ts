@@ -1,4 +1,5 @@
 import { getDb, type InboxSession, type JsonObject } from '$lib/server/db';
+import { enqueueNotification } from '$lib/server/notifications/db';
 import type { SpendRequestRecord, SpendRequestStatus, UserStripeCredentialsRecord } from './types';
 import type { ParsedEncryptedSpendRequestPayload } from './validate';
 
@@ -179,6 +180,12 @@ export async function createSpendRequest(input: {
 			)
 			RETURNING *
 		`;
+
+		await enqueueNotification(tx, {
+			userId: input.ownerUserId,
+			sessionId: input.sessionId,
+			kind: 'approval'
+		});
 
 		return { session: sessionRows[0], request: requestRows[0] };
 	});

@@ -28,6 +28,9 @@ export function publicErrorMessage(internal: string): string {
 export function applySecurityHeaders(response: Response, ctx: RequestContext): Response {
 	response.headers.set('x-request-id', ctx.requestId);
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+		// A page with a plain form asks for "same-origin", which also sends nothing elsewhere.
+		// Under "no-referrer" browsers post "Origin: null", and SvelteKit refuses the form.
+		if (name === 'Referrer-Policy' && response.headers.get(name) === 'same-origin') continue;
 		response.headers.set(name, value);
 	}
 	if (ctx.isHttps) {

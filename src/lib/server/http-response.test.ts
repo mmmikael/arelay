@@ -12,6 +12,16 @@ describe('applySecurityHeaders', () => {
 		expect(response.headers.get('x-frame-options')).toBe('DENY');
 		expect(response.headers.get('x-content-type-options')).toBe('nosniff');
 	});
+
+	it('lets a page keep referrers on this site, and nothing looser', () => {
+		const policy = (value: string) =>
+			applySecurityHeaders(
+				new Response(null, { headers: { 'referrer-policy': value } }),
+				ctx
+			).headers.get('referrer-policy');
+		expect(policy('same-origin')).toBe('same-origin');
+		expect(policy('unsafe-url')).toBe('no-referrer');
+	});
 });
 
 describe('hookJsonError', () => {

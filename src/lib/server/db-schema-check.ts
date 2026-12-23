@@ -4,6 +4,7 @@ import { EMAIL_REVIEW_RELAY_PLUGIN_ID } from '$plugins/email-review-relay';
 import { SPEND_REVIEW_RELAY_PLUGIN_ID } from '$plugins/spend-review-relay';
 import { isBillingEnabled } from './billing/config';
 import { getDb } from './db-connection';
+import { areNotificationsEnabled } from './notifications/config';
 
 let schemaReady = false;
 
@@ -44,6 +45,7 @@ export async function ensureSchema(): Promise<void> {
 			rate_limit_buckets_table: string | null;
 			revoked_sessions_table: string | null;
 			billing_accounts_table: string | null;
+			notification_outbox_table: string | null;
 		}>
 	>`
 		SELECT
@@ -52,7 +54,8 @@ export async function ensureSchema(): Promise<void> {
 			to_regclass('public.spend_requests')::text AS spend_requests_table,
 			to_regclass('public.rate_limit_buckets')::text AS rate_limit_buckets_table,
 			to_regclass('public.revoked_sessions')::text AS revoked_sessions_table,
-			to_regclass('public.billing_accounts')::text AS billing_accounts_table
+			to_regclass('public.billing_accounts')::text AS billing_accounts_table,
+			to_regclass('public.notification_outbox')::text AS notification_outbox_table
 	`;
 	if (!row?.users_table) {
 		throw new Error('Database migrations have not been applied. Run npm run db:migrate.');
@@ -122,6 +125,12 @@ export async function ensureSchema(): Promise<void> {
 				);
 			}
 		}
+	}
+
+	if (areNotificationsEnabled() && !row.notification_outbox_table) {
+		throw new Error(
+			'Notifications are enabled but notification_outbox is missing. Run npm run db:migrate.'
+		);
 	}
 
 	schemaReady = true;

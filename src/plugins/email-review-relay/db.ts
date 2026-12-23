@@ -1,4 +1,5 @@
 import { getDb, type InboxSession, type JsonObject } from '$lib/server/db';
+import { enqueueNotification } from '$lib/server/notifications/db';
 import type { EmailDraftRecord, EmailDraftStatus, UserCloudflareEmailRecord } from './types';
 import type { ParsedEncryptedEmailDraftPayload } from './validate';
 
@@ -189,6 +190,12 @@ async function createEncryptedEmailDraft(input: {
 			)
 			RETURNING *
 		`;
+
+		await enqueueNotification(tx, {
+			userId: input.ownerUserId,
+			sessionId: input.sessionId,
+			kind: 'approval'
+		});
 
 		return { session: sessionRows[0], draft: draftRows[0] };
 	});

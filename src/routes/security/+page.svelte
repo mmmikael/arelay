@@ -104,6 +104,11 @@
 					logs. If a law-enforcement request compels us to produce data, this is what we can
 					produce: ciphertext and this metadata.
 				</p>
+				<p>
+					Notification emails are built from this metadata alone. They say how many items are
+					waiting and link to your inbox. They never contain a title, an agent name, a recipient or
+					an amount, because email is not end-to-end encrypted.
+				</p>
 			</section>
 
 			<section>

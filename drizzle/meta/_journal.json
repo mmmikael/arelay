@@ -50,6 +50,13 @@
       "when": 1798015250779,
       "tag": "0006_revoked_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798048241310,
+      "tag": "0007_notifications",
+      "breakpoints": true
     }
   ]
 }
