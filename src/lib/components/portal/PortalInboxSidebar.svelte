@@ -37,6 +37,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Mail from '@lucide/svelte/icons/mail';
 	import MailOpen from '@lucide/svelte/icons/mail-open';
+	import History from '@lucide/svelte/icons/history';
 	import Newspaper from '@lucide/svelte/icons/newspaper';
 	import Server from '@lucide/svelte/icons/server';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -908,14 +909,18 @@
 				<ChevronLeft class="h-4 w-4" />
 			</button>
 		</div>
-		<a
-			href="/portal/brief"
-			aria-current={$page.url.pathname === '/portal/brief' ? 'page' : undefined}
-			class="mt-1 inline-flex items-center gap-1.5 text-[13px] text-[#2563eb] hover:underline dark:text-blue-300"
-		>
-			<Newspaper class="h-3.5 w-3.5" />
-			Daily brief
-		</a>
+		<nav class="mt-1 flex gap-4 text-[13px]" aria-label="Overview">
+			{#each [{ href: '/portal/brief', label: 'Daily brief', Icon: Newspaper }, { href: '/portal/history', label: 'History', Icon: History }] as { href, label, Icon } (href)}
+				<a
+					{href}
+					aria-current={$page.url.pathname === href ? 'page' : undefined}
+					class="inline-flex items-center gap-1.5 text-[#2563eb] hover:underline dark:text-blue-300"
+				>
+					<Icon class="h-3.5 w-3.5" />
+					{label}
+				</a>
+			{/each}
+		</nav>
 
 		<div class="mt-3.5 flex items-center gap-2">
 			<div class="relative min-w-0 flex-1" bind:this={filterMenuEl}>

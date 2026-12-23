@@ -46,8 +46,9 @@
 	const isSetupPage = $derived($page.url.pathname === '/portal/setup');
 	const proFeatures = $derived(hasProFeatures(data.billing));
 	const isBriefPage = $derived($page.url.pathname === '/portal/brief');
+	const isHistoryPage = $derived($page.url.pathname === '/portal/history');
 	const showMobileDetail = $derived(
-		Boolean(activeSessionId) || isAccountPage || isSetupPage || isBriefPage
+		Boolean(activeSessionId) || isAccountPage || isSetupPage || isBriefPage || isHistoryPage
 	);
 	const navigatingToSessionId = $derived.by(() => {
 		const pathname = $navigating?.to?.url.pathname;
