@@ -81,6 +81,17 @@ export function buildSentEmailBundle(
 	};
 }
 
+/**
+ * The agent's plain-text version, unless the body was edited: it would still carry
+ * the original wording, which some mail apps show instead of the HTML.
+ */
+export function plainTextForSend(
+	draft: { html: string; text: string | null },
+	sentHtml: string
+): string | null {
+	return draft.html === sentHtml ? draft.text : null;
+}
+
 export async function buildApproveRequestInit(input: {
 	sentBundle: EmailDraftBundle & { attachments?: EmailInlineAttachment[] };
 	plainText?: string | null;

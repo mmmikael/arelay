@@ -16,6 +16,7 @@
 		restrictedContentOverride?: boolean;
 		/** Hide the security notice (e.g. fullscreen preview). */
 		hideNotice?: boolean;
+		onFrameLoad?: (frame: HTMLIFrameElement) => void;
 	};
 
 	let {
@@ -24,7 +25,8 @@
 		title,
 		class: className,
 		restrictedContentOverride,
-		hideNotice = false
+		hideNotice = false,
+		onFrameLoad
 	}: Props = $props();
 
 	const hasRestrictedContent = $derived(
@@ -66,6 +68,7 @@
 		</div>
 	{/if}
 	<iframe
+		onload={(event) => onFrameLoad?.(event.currentTarget as HTMLIFrameElement)}
 		srcdoc={frameDoc}
 		{title}
 		sandbox={HTML_ARTIFACT_PREVIEW_SANDBOX}
