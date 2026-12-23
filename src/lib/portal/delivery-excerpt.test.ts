@@ -11,35 +11,40 @@ describe('isPlaceholderSummary', () => {
 });
 
 describe('markdownExcerpt', () => {
-	it('skips the title and formatting', () => {
+	it('skips the title and formatting', async () => {
 		const text =
 			'# Quality guard\n\nHead audited: `9757cdf9` (10 commits since the **previous** log, see [log](https://x.test)).\n\n## Speed\n\nMore';
-		expect(markdownExcerpt(text)).toBe(
+		expect(await markdownExcerpt(text)).toBe(
 			'Head audited: 9757cdf9 (10 commits since the previous log, see log).'
 		);
 	});
 
-	it('skips front matter, code, tables, rules and underlined titles', () => {
+	it('skips front matter, code, tables, rules and underlined titles', async () => {
 		const text =
 			'---\ntitle: x\n---\nTitle\n=====\n\n```sh\nrm -rf\n\nx\n```\n\n| a | b |\n|---|---|\n\n---\n\nAll stations report.';
-		expect(markdownExcerpt(text)).toBe('All stations report.');
+		expect(await markdownExcerpt(text)).toBe('All stations report.');
 	});
 
-	it('joins a short opening and list items, and keeps names with underscores', () => {
-		expect(markdownExcerpt('Two findings:\n\n- *First* in run_log_file\n- [x] Second one')).toBe(
-			'Two findings: First in run_log_file · Second one'
-		);
+	it('joins a short opening and list items, and keeps names with underscores', async () => {
+		expect(
+			await markdownExcerpt('Two findings:\n\n- *First* in run_log_file\n- [x] Second one')
+		).toBe('Two findings: First in run_log_file · Second one');
 	});
 
-	it('cuts long text at a word', () => {
-		const excerpt = markdownExcerpt('word '.repeat(100));
+	it('cuts long text at a word', async () => {
+		const excerpt = await markdownExcerpt('word '.repeat(100));
 		expect(excerpt).toMatch(/word…$/);
 		expect(excerpt!.length).toBeLessThanOrEqual(181);
 	});
 
-	it('returns null without prose', () => {
-		expect(markdownExcerpt('# Only a title\n\n## And another')).toBeNull();
-		expect(markdownExcerpt('```\nunclosed code')).toBeNull();
+	it('returns null without prose', async () => {
+		expect(await markdownExcerpt('# Only a title\n\n## And another')).toBeNull();
+		expect(await markdownExcerpt('```\nunclosed code')).toBeNull();
+	});
+
+	it('drops raw HTML, comments and images', async () => {
+		const text = '<!-- note -->\n\n<div>box</div>\n\n![map](x.png) Reads <b>rose</b> today.';
+		expect(await markdownExcerpt(text)).toBe('Reads rose today.');
 	});
 });
 

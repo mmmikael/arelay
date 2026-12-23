@@ -1,5 +1,6 @@
 import { fetchAndDecryptArtifactBytes, type ArtifactBytesSource } from '$lib/artifact-bytes';
 import { decryptString, type EncryptedEnvelope } from '$lib/e2ee';
+import type { Token, Tokens } from 'marked';
 
 const MAX_EXCERPT_LENGTH = 180;
 /** Long enough to read as a sentence; shorter openings are joined with what follows. */
@@ -22,39 +23,37 @@ function shorten(text: string): string {
 	return `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : undefined)}…`;
 }
 
-function plainInline(markdown: string): string {
-	return markdown
-		.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-		.replace(/<\/?[a-z][^>]*>/gi, '')
-		.replace(/\*\*|__|~~|`/g, '')
-		.replace(/(^|[\s(])[*_](\S(?:[^*_]*\S)?)[*_](?=[\s).,;:!?]|$)/g, '$1$2')
-		.replace(/\s+/g, ' ')
-		.trim();
+/** The visible text of a parsed Markdown token, without images or raw HTML. */
+function tokenText(token: Token): string {
+	switch (token.type) {
+		case 'html':
+		case 'image':
+			return '';
+		case 'br':
+			return ' ';
+		case 'list':
+			return (token as Tokens.List).items.map(tokenText).join(' · ');
+		default:
+			return 'tokens' in token && token.tokens
+				? token.tokens.map(tokenText).join('')
+				: 'text' in token
+					? String(token.text)
+					: '';
+	}
 }
 
 /** The opening text of a Markdown document as one plain line, or null when it has none. */
-export function markdownExcerpt(markdown: string): string | null {
-	const blocks = markdown
+export async function markdownExcerpt(markdown: string): Promise<string | null> {
+	// Loaded on demand, like the document view does, to keep it out of the portal bundle.
+	const { marked } = await import('marked');
+	const body = markdown
 		.slice(0, MAX_PARSED_CHARS)
-		.replace(/\r\n?/g, '\n')
-		.replace(/^\s*---\n[\s\S]*?\n---(?:\n|$)/, '')
-		.replace(/^(```|~~~)[\s\S]*?(?:^\1.*$|$(?![\s\S]))/gm, '')
-		.replace(/<!--[\s\S]*?-->/g, '')
-		.replace(/^.+\n(?:=+|-{2,})\s*$/gm, '')
-		.split(/\n\s*\n/);
+		.replace(/^\s*---\r?\n[\s\S]*?\n---(?:\r?\n|$)/, '');
 
 	let excerpt = '';
-	for (const block of blocks) {
-		const text = block
-			.split('\n')
-			.filter((line) => !/^\s*(?:#{1,6}(?:\s|$)|\||[-*_](?:\s*[-*_]){2,}\s*$)/.test(line))
-			.map((line, index) => {
-				const item = line.replace(/^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?/i, '');
-				return item !== line && index > 0 ? `· ${item}` : item.replace(/^[\s>]+/, '');
-			})
-			.join(' ');
-		excerpt = `${excerpt} ${plainInline(text)}`.trim();
+	for (const token of marked.lexer(body)) {
+		if (!['paragraph', 'list', 'blockquote', 'text'].includes(token.type)) continue;
+		excerpt = `${excerpt} ${tokenText(token)}`.replace(/\s+/g, ' ').trim();
 		if (excerpt.length >= MIN_EXCERPT_LENGTH) break;
 	}
 	return excerpt ? shorten(excerpt) : null;
@@ -92,7 +91,7 @@ async function loadExcerpt(sessionId: string, privateKey: CryptoKey): Promise<st
 		if (!isHtml && !/\.(md|markdown|txt)$/i.test(filename)) continue;
 		if (Number(artifact.size_bytes) > MAX_SOURCE_BYTES) continue;
 		const text = new TextDecoder().decode(await fetchAndDecryptArtifactBytes(artifact, privateKey));
-		const excerpt = isHtml ? htmlExcerpt(text) : markdownExcerpt(text);
+		const excerpt = isHtml ? htmlExcerpt(text) : await markdownExcerpt(text);
 		if (excerpt) return excerpt;
 	}
 	return names.join(', ') || null;
