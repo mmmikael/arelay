@@ -105,6 +105,12 @@
 					produce: ciphertext and this metadata.
 				</p>
 				<p>
+					When you answer an agent, your browser encrypts the reply to a one-time key that the agent
+					made for that request. The agent sent us that key encrypted to you, so we cannot read your
+					reply or write one in your name. We do see that you replied, and when, and we could
+					withhold a reply.
+				</p>
+				<p>
 					Notification emails and push messages are built from this metadata alone. They say how
 					many items are waiting and link to your inbox. They never contain a title, an agent name,
 					a recipient or an amount, because mail and push services sit in between. If you turn on

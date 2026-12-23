@@ -1,6 +1,7 @@
 import { isEncryptedEnvelope, MAX_ENCRYPTED_FIELD_LENGTH } from '$lib/e2ee-envelope';
 import { normalizeEmail } from '$lib/server/email-verification';
 import type { JsonObject } from '$lib/server/db';
+import { parseSessionOptions } from '$lib/server/session-options';
 import type {
 	EmailDraftApproveFields,
 	EmailDraftSendFields,
@@ -279,6 +280,8 @@ export function parseEncryptedEmailDraftPayload(
 
 	const idempotency = parseIdempotencyKey(record);
 	if (!idempotency.ok) return idempotency;
+	const options = parseSessionOptions(record);
+	if (!options.ok) return options;
 
 	return {
 		ok: true,
@@ -293,7 +296,8 @@ export function parseEncryptedEmailDraftPayload(
 			encrypted_text: encryptedText.value,
 			encrypted_metadata: encryptedMetadata.value,
 			encrypted_session_summary: encryptedSessionSummary.value,
-			idempotency_key: idempotency.value
+			idempotency_key: idempotency.value,
+			options: options.value
 		}
 	};
 }

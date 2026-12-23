@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { isEmailReviewRelayEnabled, isSpendReviewRelayEnabled } from '$lib/plugins';
 import { getSession, listArtifacts } from '$lib/server/db';
+import { getReplacementId, getReplyCopy } from '$lib/server/session-replies';
 import { getEmailDraftBySessionId } from '$plugins/email-review-relay/server';
 import { getSpendRequestBySessionId } from '$plugins/spend-review-relay/server';
 
@@ -9,9 +10,11 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 	depends('inbox:session');
 
 	const userId = locals.user!.id;
-	const [session, artifacts] = await Promise.all([
+	const [session, artifacts, reply, replacementId] = await Promise.all([
 		getSession(params.sessionId, userId),
-		listArtifacts(params.sessionId, userId)
+		listArtifacts(params.sessionId, userId),
+		getReplyCopy(params.sessionId, userId),
+		getReplacementId(params.sessionId, userId)
 	]);
 	if (!session) throw error(404, 'Session not found');
 
@@ -33,6 +36,8 @@ export const load: PageServerLoad = async ({ locals, params, depends }) => {
 			previewKind: 'none' as const
 		})),
 		emailDraft,
-		spendRequest
+		spendRequest,
+		reply,
+		replacementId
 	};
 };

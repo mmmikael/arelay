@@ -1,5 +1,7 @@
 import { getDb, type InboxSession, type JsonObject } from '$lib/server/db';
 import { enqueueNotification } from '$lib/server/notifications/db';
+import { saveSessionOptions } from '$lib/server/session-options';
+import type { Sql, TransactionSql } from 'postgres';
 import type { SpendRequestRecord, SpendRequestStatus, UserStripeCredentialsRecord } from './types';
 import type { ParsedEncryptedSpendRequestPayload } from './validate';
 
@@ -181,6 +183,7 @@ export async function createSpendRequest(input: {
 			RETURNING *
 		`;
 
+		await saveSessionOptions(tx, input.sessionId, input.ownerUserId, payload.options);
 		await enqueueNotification(tx, {
 			userId: input.ownerUserId,
 			sessionId: input.sessionId,
@@ -219,17 +222,19 @@ export async function getSpendRequestById(
 	return rows[0] ?? null;
 }
 
-export async function transitionSpendRequestStatus(input: {
-	requestId: string;
-	ownerUserId: string;
-	expectedStatus: SpendRequestStatus;
-	nextStatus: SpendRequestStatus;
-	reviewedAt?: Date | null;
-	paidAt?: Date | null;
-	paymentIntentId?: string | null;
-	chargeError?: string | null;
-}): Promise<SpendRequestRecord | null> {
-	const db = getDb();
+export async function transitionSpendRequestStatus(
+	input: {
+		requestId: string;
+		ownerUserId: string;
+		expectedStatus: SpendRequestStatus;
+		nextStatus: SpendRequestStatus;
+		reviewedAt?: Date | null;
+		paidAt?: Date | null;
+		paymentIntentId?: string | null;
+		chargeError?: string | null;
+	},
+	db: Sql | TransactionSql = getDb()
+): Promise<SpendRequestRecord | null> {
 	const rows = await db<SpendRequestRecord[]>`
 		UPDATE spend_requests
 		SET

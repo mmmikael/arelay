@@ -10,6 +10,7 @@ import {
 	text,
 	timestamp,
 	uniqueIndex,
+	type AnyPgColumn,
 	uuid
 } from 'drizzle-orm/pg-core';
 
@@ -93,6 +94,16 @@ export const inboxSessions = pgTable(
 		encryptionVersion: text('encryption_version').default('e2ee-v1').notNull(),
 		encryptedTitle: jsonb('encrypted_title').$type<JsonObject>(),
 		encryptedSummary: jsonb('encrypted_summary').$type<JsonObject>(),
+		/** Suggested answers of a question, encrypted like the title. */
+		encryptedQuestion: jsonb('encrypted_question').$type<JsonObject>(),
+		/** One-time public key the reply is encrypted to. Encrypted to the user, so unknown here. */
+		encryptedReplyKey: jsonb('encrypted_reply_key').$type<JsonObject>(),
+		/** When a question stops accepting an answer. */
+		expiresAt: timestamp('expires_at', { withTimezone: true }),
+		/** The earlier request this one corrects. */
+		replacesSessionId: uuid('replaces_session_id').references((): AnyPgColumn => inboxSessions.id, {
+			onDelete: 'set null'
+		}),
 		readAt: timestamp('read_at', { withTimezone: true }),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -103,9 +114,24 @@ export const inboxSessions = pgTable(
 		index('idx_inbox_sessions_updated_at').on(table.updatedAt.desc()),
 		index('idx_inbox_sessions_owner_active')
 			.on(table.ownerUserId, table.updatedAt.desc())
-			.where(sql`${table.archivedAt} IS NULL`)
+			.where(sql`${table.archivedAt} IS NULL`),
+		index('idx_inbox_sessions_replaces')
+			.on(table.replacesSessionId)
+			.where(sql`${table.replacesSessionId} IS NOT NULL`)
 	]
 );
+
+/** What the user answered. One per session: the agent stops listening after it. */
+export const sessionReplies = pgTable('session_replies', {
+	sessionId: uuid('session_id')
+		.primaryKey()
+		.references(() => inboxSessions.id, { onDelete: 'cascade' }),
+	/** Encrypted to the agent's one-time key. */
+	encryptedReply: jsonb('encrypted_reply').$type<JsonObject>().notNull(),
+	/** The same text encrypted to the user, who cannot open the agent's copy. */
+	encryptedCopy: jsonb('encrypted_copy').$type<JsonObject>().notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+});
 
 export const inboxArtifacts = pgTable(
 	'inbox_artifacts',

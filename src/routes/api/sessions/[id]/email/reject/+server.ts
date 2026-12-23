@@ -1,15 +1,16 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { EMAIL_REVIEW_RELAY_PLUGIN_ID, requirePlugin } from '$lib/plugins';
-import { getSession } from '$lib/server/db';
+import { getDb, getSession } from '$lib/server/db';
 import { routeJsonError } from '$lib/server/api-error';
+import { readReply, saveReply } from '$lib/server/session-replies';
 import {
 	getEmailDraftBySessionId,
 	getSessionDeliveryType,
 	transitionEmailDraftStatus
 } from '$plugins/email-review-relay/server';
 
-export const POST: RequestHandler = async ({ locals, params }) => {
+export const POST: RequestHandler = async ({ locals, params, request }) => {
 	requirePlugin(EMAIL_REVIEW_RELAY_PLUGIN_ID);
 
 	const sessionId = params.id;
@@ -36,12 +37,23 @@ export const POST: RequestHandler = async ({ locals, params }) => {
 		return json({ error: `Draft is already ${draft.status}` }, { status: 409 });
 	}
 
-	const rejected = await transitionEmailDraftStatus({
-		draftId: draft.id,
-		ownerUserId: userId,
-		expectedStatus: 'pending',
-		nextStatus: 'rejected',
-		reviewedAt: new Date()
+	const note = await readReply(request);
+	if (!note.ok) return routeJsonError(locals, 400, note.error);
+
+	// Together, so the agent never sees a rejection whose note is still on its way.
+	const rejected = await getDb().begin(async (tx) => {
+		const row = await transitionEmailDraftStatus(
+			{
+				draftId: draft.id,
+				ownerUserId: userId,
+				expectedStatus: 'pending',
+				nextStatus: 'rejected',
+				reviewedAt: new Date()
+			},
+			tx
+		);
+		if (row && note.value) await saveReply(tx, sessionId, userId, note.value);
+		return row;
 	});
 	if (!rejected) {
 		return routeJsonError(locals, 409, 'Draft is no longer pending');

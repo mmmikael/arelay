@@ -6,6 +6,7 @@
 	import ArtifactDocument from '$lib/components/portal/ArtifactDocument.svelte';
 	import EmailDraftReviewPanel from '$lib/components/portal/EmailDraftReviewPanel.svelte';
 	import HtmlPreviewOpenInTabButton from '$lib/components/portal/HtmlPreviewOpenInTabButton.svelte';
+	import ReplyPanel from '$lib/components/portal/ReplyPanel.svelte';
 	import SessionFileTabs from '$lib/components/portal/SessionFileTabs.svelte';
 	import SessionInfoPanel from '$lib/components/portal/SessionInfoPanel.svelte';
 	import SpendRequestReviewPanel from '$lib/components/portal/SpendRequestReviewPanel.svelte';
@@ -86,6 +87,8 @@
 	let infoOpen = $state(false);
 
 	const isReview = $derived(Boolean(data.emailDraft || data.spendRequest));
+	const isQuestion = $derived(data.session.delivery_type === 'question');
+	const canReply = $derived(!isReview && Boolean(data.session.encrypted_reply_key));
 	const requestedFileId = $derived(
 		chosenFileId ?? $page.state.fileId ?? $page.url.searchParams.get('file')
 	);
@@ -283,6 +286,8 @@
 			>
 				{#if data.emailDraft}
 					{data.emailDraft.status === 'sent' ? 'Sent email' : 'Email draft'}
+				{:else if isQuestion}
+					Question
 				{:else}
 					{sessionTitle}
 				{/if}
@@ -329,6 +334,35 @@
 		</Button>
 	</div>
 
+	{#if data.session.replaces_session_id || data.replacementId}
+		<p
+			class="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 sm:px-6"
+		>
+			{#if data.replacementId}
+				A corrected version arrived.
+				<a class="font-medium underline underline-offset-2" href="/portal/{data.replacementId}"
+					>Open it</a
+				>
+			{:else}
+				This corrects
+				<a
+					class="font-medium underline underline-offset-2"
+					href="/portal/{data.session.replaces_session_id}">an earlier request</a
+				>.
+			{/if}
+		</p>
+	{/if}
+
+	{#if isQuestion}
+		<div
+			class="overflow-y-auto {files.length
+				? 'max-h-[60%] shrink-0 border-b border-slate-200 dark:border-slate-800'
+				: 'flex-1'}"
+		>
+			{@render replyPanel()}
+		</div>
+	{/if}
+
 	{#if selectedFile && files.length > 1}
 		<SessionFileTabs
 			{files}
@@ -338,7 +372,7 @@
 		/>
 	{/if}
 
-	<div class="relative flex min-h-0 flex-1">
+	<div class="relative flex min-h-0 {isQuestion && !files.length && !infoOpen ? '' : 'flex-1'}">
 		{#if isReview}
 			{#key data.session.id}
 				<div
@@ -359,6 +393,8 @@
 							sessionId={data.session.id}
 							{darkMode}
 							e2eeConfigured={$e2eeConfig.configured}
+							encryptedReplyKey={data.session.encrypted_reply_key}
+							reply={data.reply}
 							onUnlock={ensureE2eeUnlocked}
 						/>
 					{:else if data.spendRequest}
@@ -368,6 +404,8 @@
 							stripeTestMode={data.stripeCredentials?.testMode ?? false}
 							sessionId={data.session.id}
 							e2eeConfigured={$e2eeConfig.configured}
+							encryptedReplyKey={data.session.encrypted_reply_key}
+							reply={data.reply}
 							onUnlock={ensureE2eeUnlocked}
 						/>
 					{/if}
@@ -380,7 +418,9 @@
 				aria-label={files.length > 1 ? selectedFile?.filename : undefined}
 				class="relative min-w-0 flex-1"
 			>
-				{#if files.length === 0}
+				{#if files.length === 0 && isQuestion}
+					<!-- The question is above. -->
+				{:else if files.length === 0}
 					<p class="p-6 text-sm text-slate-500 dark:text-slate-400">
 						No files in this session yet.
 					</p>
@@ -436,4 +476,29 @@
 			/>
 		{/if}
 	</div>
+
+	{#if canReply && !isQuestion && $e2eePrivateKey}
+		<div
+			class="max-h-[50%] shrink-0 overflow-y-auto border-t border-slate-200 dark:border-slate-800"
+		>
+			{@render replyPanel()}
+		</div>
+	{/if}
 </div>
+
+{#snippet replyPanel()}
+	{#if data.session.encrypted_reply_key}
+		{#key data.session.id}
+			<ReplyPanel
+				sessionId={data.session.id}
+				question={isQuestion ? (decryptedSession?.title ?? null) : null}
+				context={isQuestion ? sessionSummary : null}
+				encryptedQuestion={data.session.encrypted_question}
+				encryptedReplyKey={data.session.encrypted_reply_key}
+				expiresAt={data.session.expires_at}
+				reply={data.reply}
+				onUnlock={ensureE2eeUnlocked}
+			/>
+		{/key}
+	{/if}
+{/snippet}

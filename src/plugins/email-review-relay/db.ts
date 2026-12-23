@@ -1,5 +1,7 @@
 import { getDb, type InboxSession, type JsonObject } from '$lib/server/db';
 import { enqueueNotification } from '$lib/server/notifications/db';
+import { saveSessionOptions } from '$lib/server/session-options';
+import type { Sql, TransactionSql } from 'postgres';
 import type { EmailDraftRecord, EmailDraftStatus, UserCloudflareEmailRecord } from './types';
 import type { ParsedEncryptedEmailDraftPayload } from './validate';
 
@@ -191,6 +193,7 @@ async function createEncryptedEmailDraft(input: {
 			RETURNING *
 		`;
 
+		await saveSessionOptions(tx, input.sessionId, input.ownerUserId, payload.options);
 		await enqueueNotification(tx, {
 			userId: input.ownerUserId,
 			sessionId: input.sessionId,
@@ -241,17 +244,19 @@ export async function getEmailDraftById(
 	return rows[0] ?? null;
 }
 
-export async function transitionEmailDraftStatus(input: {
-	draftId: string;
-	ownerUserId: string;
-	expectedStatus: EmailDraftStatus;
-	expectedRevision?: string;
-	nextStatus: EmailDraftStatus;
-	reviewedAt?: Date | null;
-	sentAt?: Date | null;
-	sendError?: string | null;
-}): Promise<EmailDraftRecord | null> {
-	const db = getDb();
+export async function transitionEmailDraftStatus(
+	input: {
+		draftId: string;
+		ownerUserId: string;
+		expectedStatus: EmailDraftStatus;
+		expectedRevision?: string;
+		nextStatus: EmailDraftStatus;
+		reviewedAt?: Date | null;
+		sentAt?: Date | null;
+		sendError?: string | null;
+	},
+	db: Sql | TransactionSql = getDb()
+): Promise<EmailDraftRecord | null> {
 	const rows = await db<EmailDraftRecord[]>`
 		UPDATE email_drafts
 		SET

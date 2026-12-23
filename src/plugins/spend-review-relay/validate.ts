@@ -1,5 +1,6 @@
 import { isEncryptedEnvelope } from '$lib/e2ee-envelope';
 import type { JsonObject } from '$lib/server/db';
+import { parseSessionOptions } from '$lib/server/session-options';
 import type {
 	EncryptedSpendRequestPayload,
 	SpendRequestApproveFields,
@@ -86,6 +87,8 @@ export function parseEncryptedSpendRequestPayload(
 
 	const idempotency = parseIdempotencyKey(record);
 	if (!idempotency.ok) return idempotency;
+	const options = parseSessionOptions(record);
+	if (!options.ok) return options;
 
 	return {
 		ok: true,
@@ -96,7 +99,8 @@ export function parseEncryptedSpendRequestPayload(
 			encrypted_description: encryptedDescription.value,
 			encrypted_metadata: encryptedMetadata.value,
 			encrypted_session_summary: encryptedSessionSummary.value,
-			idempotency_key: idempotency.value
+			idempotency_key: idempotency.value,
+			options: options.value
 		}
 	};
 }

@@ -26,6 +26,8 @@
 	import { emailHtmlHasBlockedInteractivity } from '$lib/preview-sanitize';
 	import HtmlArtifactPreview from '$lib/components/portal/HtmlArtifactPreview.svelte';
 	import HtmlPreviewOpenInTabButton from '$lib/components/portal/HtmlPreviewOpenInTabButton.svelte';
+	import RejectDialog from '$lib/components/portal/RejectDialog.svelte';
+	import ReplyNote from '$lib/components/portal/ReplyNote.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -35,6 +37,7 @@
 	import Send from '@lucide/svelte/icons/send';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import type { DecryptedEmailDraftFields } from '$lib/email-draft-decrypt';
+	import type { JsonObject } from '$lib/server/db';
 	import type { EmailDraftRecord } from '$plugins/email-review-relay/server';
 
 	const REVIEW_AUTOSAVE_MS = 800;
@@ -52,6 +55,8 @@
 		sessionId: string;
 		darkMode: boolean;
 		e2eeConfigured: boolean;
+		encryptedReplyKey?: JsonObject | null;
+		reply?: { encrypted_copy: JsonObject } | null;
 		onUnlock?: () => Promise<boolean>;
 	};
 
@@ -63,6 +68,8 @@
 		sessionId,
 		darkMode,
 		e2eeConfigured,
+		encryptedReplyKey = null,
+		reply = null,
 		onUnlock
 	}: Props = $props();
 
@@ -85,6 +92,7 @@
 	let emailActionBusy = $state(false);
 	let emailActionError = $state('');
 	let approveDialogOpen = $state(false);
+	let rejectDialogOpen = $state(false);
 	let editableTo = $state('');
 	let editableCc = $state('');
 	let editableBcc = $state('');
@@ -460,21 +468,9 @@
 		}
 	}
 
-	async function rejectEmailDraft() {
-		if (emailActionBusy || emailDraft.status !== 'pending') return;
-		emailActionBusy = true;
-		emailActionError = '';
-		try {
-			const res = await fetch(`/api/sessions/${draftSessionId}/email/reject`, { method: 'POST' });
-			const result = await res.json();
-			if (!res.ok) throw new Error(result.error || 'Could not reject email');
-			if (!disposed && !$navigating)
-				await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
-		} catch (err) {
-			emailActionError = err instanceof Error ? err.message : 'Could not reject email';
-		} finally {
-			emailActionBusy = false;
-		}
+	async function afterReject() {
+		if (!disposed && !$navigating)
+			await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
 	}
 
 	function handleApproveClick() {
@@ -539,6 +535,7 @@
 					<CircleX class="h-4 w-4 shrink-0" aria-hidden="true" />
 					Rejected {formatWhen(emailDraft.reviewed_at)}. Nothing was sent.
 				</p>
+				{#if reply}<ReplyNote copy={reply.encrypted_copy} />{/if}
 			{/if}
 			{#if errorMessage}
 				<p
@@ -742,7 +739,7 @@
 									variant="ghost"
 									class="px-3 sm:px-5"
 									disabled={emailActionBusy}
-									onclick={rejectEmailDraft}
+									onclick={() => (rejectDialogOpen = true)}
 								>
 									Reject
 								</Button>
@@ -810,3 +807,11 @@
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
+
+<RejectDialog
+	bind:open={rejectDialogOpen}
+	url="/api/sessions/{draftSessionId}/email/reject"
+	{encryptedReplyKey}
+	description="The email is not sent."
+	onRejected={afterReject}
+/>
