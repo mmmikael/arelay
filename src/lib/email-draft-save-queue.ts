@@ -20,6 +20,15 @@ export function queueDraftSave(id: string, save: () => Promise<boolean>) {
 	return pending;
 }
 
+/** Save whatever is still pending in this tab, without waiting forever for a bad network. */
+export async function flushAllDraftEdits(timeoutMs = 3000) {
+	const ids = new Set([...editors.keys(), ...writes.keys()]);
+	await Promise.race([
+		Promise.allSettled([...ids].map((id) => flushDraftEdits(id))),
+		new Promise((resolve) => setTimeout(resolve, timeoutMs))
+	]);
+}
+
 export async function flushDraftEdits(id: string) {
 	const flush = editors.get(id);
 	const saved = await (flush?.() ?? writes.get(id));

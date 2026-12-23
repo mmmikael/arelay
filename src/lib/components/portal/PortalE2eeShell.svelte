@@ -23,11 +23,25 @@
 	import PasskeyWarning from './PasskeyWarning.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import {
+		CHANGE_STAY_UNLOCKED_KEY,
 		ENSURE_E2EE_UNLOCK_KEY,
 		OPEN_E2EE_DIALOG_KEY,
+		type ChangeStayUnlocked,
 		type EnsureE2eeUnlock
 	} from '$lib/portal-context';
-	import { setContext } from 'svelte';
+	import { flushAllDraftEdits } from '$lib/email-draft-save-queue';
+	import {
+		getStayUnlockedMs,
+		isManuallyLocked,
+		isStayUnlockedSetting,
+		lockKey,
+		onLockedElsewhere,
+		recallKey,
+		rememberKey,
+		setStayUnlockedMs,
+		unlockExpiresAt
+	} from '$lib/stay-unlocked';
+	import { onMount, setContext } from 'svelte';
 
 	type PasskeySummary = {
 		id: string;
@@ -37,11 +51,13 @@
 	};
 
 	let {
+		userId,
 		passkeys,
 		isSetupPage,
 		onShieldClickChange,
 		children
 	}: {
+		userId: string;
 		passkeys: PasskeySummary[];
 		isSetupPage: boolean;
 		onShieldClickChange?: (handler: () => void | Promise<void>) => void;
@@ -58,6 +74,79 @@
 	let e2eeOfferDedicatedPasskey = $state(false);
 	let e2eeConfigLoaded = $state(false);
 	let e2eeAutoUnlockAttempted = $state(false);
+
+	// The key currently in memory and when it was unlocked with a passkey or recovery key.
+	let trackedKey: CryptoKey | null = null;
+	let unlockedAt = 0;
+	let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+	let reloading = false;
+
+	// Reloading is what clears decrypted titles, previews and drafts from memory.
+	async function reloadLocked() {
+		if (reloading) return;
+		reloading = true;
+		await flushAllDraftEdits();
+		location.reload();
+	}
+
+	async function lock() {
+		if (reloading) return;
+		await lockKey();
+		await reloadLocked();
+	}
+
+	function checkExpiry() {
+		clearTimeout(expiryTimer);
+		if (!trackedKey) return;
+		const expiresAt = unlockExpiresAt(unlockedAt, getStayUnlockedMs());
+		if (expiresAt === null) return;
+		const remaining = expiresAt - Date.now();
+		if (remaining <= 0) void lock();
+		else expiryTimer = setTimeout(checkExpiry, remaining);
+	}
+
+	const changeStayUnlocked: ChangeStayUnlocked = async (ms) => {
+		setStayUnlockedMs(ms);
+		const publicKeyJwk = $e2eeConfig.publicKeyJwk;
+		if (trackedKey && publicKeyJwk) {
+			await rememberKey({ userId, publicKeyJwk }, trackedKey, unlockedAt);
+		}
+		checkExpiry();
+	};
+
+	$effect(() => {
+		const privateKey = $e2eePrivateKey;
+		const publicKeyJwk = $e2eeConfig.publicKeyJwk;
+		if (!privateKey) {
+			trackedKey = null;
+			clearTimeout(expiryTimer);
+			return;
+		}
+		if (!publicKeyJwk || privateKey === trackedKey) return;
+		trackedKey = privateKey;
+		unlockedAt = Date.now();
+		void rememberKey({ userId, publicKeyJwk }, privateKey, unlockedAt);
+		checkExpiry();
+	});
+
+	onMount(() => {
+		const stopListening = onLockedElsewhere(() => void reloadLocked());
+		const onStorage = (event: StorageEvent) => {
+			if (isStayUnlockedSetting(event)) checkExpiry();
+		};
+		// Timers do not run while a laptop sleeps.
+		const onVisible = () => {
+			if (!document.hidden) checkExpiry();
+		};
+		window.addEventListener('storage', onStorage);
+		document.addEventListener('visibilitychange', onVisible);
+		return () => {
+			stopListening();
+			clearTimeout(expiryTimer);
+			window.removeEventListener('storage', onStorage);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
+	});
 
 	function accountPasskeyId(): string | null {
 		return passkeys.find((passkey) => passkey.isCurrent)?.id ?? passkeys[0]?.id ?? null;
@@ -108,6 +197,7 @@
 		}
 
 		e2eeAutoUnlockAttempted = true;
+		if (isManuallyLocked()) return;
 		if (!signedInWithBackup && $e2eeConfig.passkeyEncryptedPrivateKey) {
 			const unlocked = await unlockWithPasskeySilent();
 			if (unlocked) return;
@@ -115,7 +205,7 @@
 	}
 
 	async function handleShieldClick() {
-		if ($e2eePrivateKey) return;
+		if ($e2eePrivateKey) return lock();
 		if (!signedInWithBackup && $e2eeConfig.configured && $e2eeConfig.passkeyEncryptedPrivateKey) {
 			const unlocked = await unlockWithPasskeySilent();
 			if (unlocked) return;
@@ -149,10 +239,20 @@
 
 	setContext(ENSURE_E2EE_UNLOCK_KEY, ensureE2eeUnlocked);
 	setContext(OPEN_E2EE_DIALOG_KEY, openE2eeDialog);
+	setContext(CHANGE_STAY_UNLOCKED_KEY, changeStayUnlocked);
 
 	export async function loadE2eeConfig() {
 		try {
-			await loadE2eeConfigState();
+			const { publicKeyJwk } = await loadE2eeConfigState();
+			if (publicKeyJwk && !$e2eePrivateKey) {
+				const remembered = await recallKey({ userId, publicKeyJwk });
+				if (remembered && !$e2eePrivateKey) {
+					trackedKey = remembered.privateKey;
+					unlockedAt = remembered.unlockedAt;
+					e2eePrivateKey.set(remembered.privateKey);
+					checkExpiry();
+				}
+			}
 		} catch (err) {
 			console.error('[e2ee] config load failed:', err);
 		} finally {

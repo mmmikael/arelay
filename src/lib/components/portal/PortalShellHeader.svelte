@@ -5,7 +5,7 @@
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
 	import LogOut from '@lucide/svelte/icons/log-out';
-	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import LockKeyholeOpen from '@lucide/svelte/icons/lock-keyhole-open';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 
@@ -63,19 +63,19 @@
 				type="button"
 				onclick={onShieldClick}
 				title={$e2eePrivateKey
-					? 'Encryption unlocked'
+					? 'Lock deliveries'
 					: $e2eeConfig.configured
 						? 'Unlock encryption'
 						: 'Set up encryption'}
 				aria-label={$e2eePrivateKey
-					? 'Encryption unlocked'
+					? 'Lock deliveries'
 					: $e2eeConfig.configured
 						? 'Unlock encryption'
 						: 'Set up encryption'}
 				class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
 			>
 				{#if $e2eePrivateKey}
-					<ShieldCheck class="h-4 w-4 text-emerald-500" />
+					<LockKeyholeOpen class="h-4 w-4 text-emerald-500" />
 				{:else if $e2eeConfig.configured}
 					<LockKeyhole class="h-4 w-4" />
 				{:else}

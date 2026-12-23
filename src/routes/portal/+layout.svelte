@@ -12,6 +12,7 @@
 		loadSidebarSessionTitles,
 		type SidebarSessionMeta
 	} from '$lib/portal/inbox-sidebar-titles';
+	import { forgetKeyOnSignOut } from '$lib/stay-unlocked';
 	import { resetSessionPrefetch } from '$lib/session-prefetch';
 	import { onMount, untrack } from 'svelte';
 	import type { LayoutData } from './$types';
@@ -57,7 +58,11 @@
 	});
 
 	async function logout() {
-		await fetch('/api/logout', { method: 'POST' });
+		try {
+			await fetch('/api/logout', { method: 'POST' });
+		} finally {
+			await forgetKeyOnSignOut();
+		}
 		clearE2eePasskeyHint();
 		clearLoginHints();
 		resetE2eeClientState();
@@ -173,6 +178,13 @@
 		const refresh = async () => {
 			try {
 				const response = await fetch('/api/inbox/version');
+				if (response.status === 401) {
+					// Signed out elsewhere, expired, or this device's passkey was removed.
+					stopped = true;
+					await forgetKeyOnSignOut();
+					location.reload();
+					return;
+				}
 				if (!response.ok) throw new Error(`poll failed: ${response.status}`);
 				const body = (await response.json()) as { version?: string };
 				pollFailures = 0;
@@ -236,6 +248,7 @@
 
 <PortalE2eeShell
 	bind:this={e2eeShell}
+	userId={data.currentUser?.id ?? ''}
 	passkeys={data.passkeys}
 	{isSetupPage}
 	onShieldClickChange={(handler) => {
