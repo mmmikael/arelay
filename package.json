@@ -73,7 +73,7 @@
 		"@aws-sdk/s3-request-presigner": "^3.700.0",
 		"@lucide/svelte": "^0.511.0",
 		"@simplewebauthn/browser": "^13.3.0",
-		"@simplewebauthn/server": "^13.3.1",
+		"@simplewebauthn/server": "^13.3.2",
 		"drizzle-orm": "^0.45.2",
 		"fflate": "^0.8.2",
 		"marked": "^15.0.12",
