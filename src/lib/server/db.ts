@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { getDb } from './db-connection';
 import { ensureSchema } from './db-schema-check';
+import { saveSessionOptions, type SessionOptions } from './session-options';
+import { waitingCondition } from './waiting';
 
 export { getDb } from './db-connection';
 export { ensureSchema } from './db-schema-check';
@@ -22,6 +24,9 @@ export type InboxSession = {
 	artifact_count?: number;
 	is_read: boolean;
 	is_archived: boolean;
+	delivery_type?: string;
+	expires_at?: Date | null;
+	replied?: boolean;
 };
 
 export type InboxArtifact = {
@@ -131,6 +136,9 @@ export async function listSessions(ownerUserId: string): Promise<InboxSession[]>
 			s.updated_at,
 			(s.read_at IS NOT NULL) AS is_read,
 			(s.archived_at IS NOT NULL) AS is_archived,
+			s.delivery_type,
+			s.expires_at,
+			EXISTS (SELECT 1 FROM session_replies x WHERE x.session_id = s.id) AS replied,
 			COUNT(a.id)::int AS artifact_count
 		FROM inbox_sessions s
 		LEFT JOIN inbox_artifacts a ON a.session_id = s.id
@@ -148,6 +156,7 @@ export async function getInboxSessionStats(ownerUserId: string): Promise<{
 	sessionCount: number;
 	readCount: number;
 	archivedCount: number;
+	waitingCount: number;
 	latestUpdatedAt: Date | null;
 }> {
 	await ensureSchema();
@@ -157,27 +166,38 @@ export async function getInboxSessionStats(ownerUserId: string): Promise<{
 			session_count: number;
 			read_count: number;
 			archived_count: number;
+			waiting_count: number;
 			latest_updated_at: Date | null;
 		}[]
 	>`
 		SELECT
 			COUNT(*)::int AS session_count,
-			COUNT(read_at)::int AS read_count,
-			COUNT(archived_at)::int AS archived_count,
-			MAX(updated_at) AS latest_updated_at
-		FROM inbox_sessions
-		WHERE owner_user_id = ${ownerUserId}
+			COUNT(s.read_at)::int AS read_count,
+			COUNT(s.archived_at)::int AS archived_count,
+			COUNT(*) FILTER (WHERE ${waitingCondition(db)})::int AS waiting_count,
+			MAX(s.updated_at) AS latest_updated_at
+		FROM inbox_sessions s
+		LEFT JOIN email_drafts d ON d.session_id = s.id
+		LEFT JOIN spend_requests r ON r.session_id = s.id
+		WHERE s.owner_user_id = ${ownerUserId}
 	`;
 	const row = rows[0];
 	return {
 		sessionCount: Number(row?.session_count ?? 0),
 		readCount: Number(row?.read_count ?? 0),
 		archivedCount: Number(row?.archived_count ?? 0),
+		waitingCount: Number(row?.waiting_count ?? 0),
 		latestUpdatedAt: row?.latest_updated_at ?? null
 	};
 }
 
-type SessionWithDeliveryType = InboxSession & { delivery_type: string };
+type SessionWithDeliveryType = InboxSession & {
+	delivery_type: string;
+	encrypted_question: JsonObject | null;
+	encrypted_reply_key: JsonObject | null;
+	expires_at: Date | null;
+	replaces_session_id: string | null;
+};
 
 export async function getSession(
 	id: string,
@@ -194,6 +214,10 @@ export async function getSession(
 			encryption_version,
 			encrypted_title,
 			encrypted_summary,
+			encrypted_question,
+			encrypted_reply_key,
+			expires_at,
+			replaces_session_id,
 			read_at,
 			archived_at,
 			created_at,
@@ -212,6 +236,10 @@ export async function getSession(
 			encryption_version,
 			encrypted_title,
 			encrypted_summary,
+			encrypted_question,
+			encrypted_reply_key,
+			expires_at,
+			replaces_session_id,
 			read_at,
 			archived_at,
 			created_at,
@@ -230,11 +258,13 @@ export async function createEncryptedSession(input: {
 	ownerUserId: string;
 	encryptedTitle: JsonObject;
 	encryptedSummary?: JsonObject | null;
+	options?: SessionOptions;
 }): Promise<InboxSession> {
 	await ensureSchema();
 	const db = getDb();
 	const encryptedSummary = input.encryptedSummary ?? null;
-	const rows = await db<InboxSession[]>`
+	return db.begin(async (tx) => {
+		const rows = await tx<InboxSession[]>`
 		INSERT INTO inbox_sessions (
 			id,
 			owner_user_id,
@@ -246,8 +276,8 @@ export async function createEncryptedSession(input: {
 			${input.id},
 			${input.ownerUserId},
 			${'e2ee-v1'},
-			${db.json(input.encryptedTitle)},
-			${encryptedSummary ? db.json(encryptedSummary) : null}
+			${tx.json(input.encryptedTitle)},
+			${encryptedSummary ? tx.json(encryptedSummary) : null}
 		)
 		RETURNING
 			id,
@@ -262,7 +292,9 @@ export async function createEncryptedSession(input: {
 			(read_at IS NOT NULL) AS is_read,
 			(archived_at IS NOT NULL) AS is_archived
 	`;
-	return rows[0];
+		if (input.options) await saveSessionOptions(tx, input.id, input.ownerUserId, input.options);
+		return rows[0];
+	});
 }
 
 export async function countAgentSessionsCreatedSince(
@@ -518,10 +550,19 @@ export async function getAccountStorageUsedBytes(ownerUserId: string): Promise<n
 			) + (
 				SELECT COALESCE(SUM(
 					COALESCE(pg_column_size(encrypted_title), 0) +
-					COALESCE(pg_column_size(encrypted_summary), 0)
+					COALESCE(pg_column_size(encrypted_summary), 0) +
+					COALESCE(pg_column_size(encrypted_question), 0) +
+					COALESCE(pg_column_size(encrypted_reply_key), 0)
 				), 0)
 				FROM inbox_sessions
 				WHERE owner_user_id = ${ownerUserId}
+			) + (
+				SELECT COALESCE(SUM(
+					pg_column_size(y.encrypted_reply) + pg_column_size(y.encrypted_copy)
+				), 0)
+				FROM session_replies y
+				JOIN inbox_sessions s ON s.id = y.session_id
+				WHERE s.owner_user_id = ${ownerUserId}
 			) + (
 				SELECT COALESCE(SUM(
 					COALESCE(pg_column_size(encrypted_to), 0) +

@@ -1,4 +1,5 @@
 import type { JsonObject } from '$lib/server/db';
+import type { SessionOptions } from '$lib/server/session-options';
 import type { EmailInlineAttachment } from '$lib/email-inline-images';
 
 export type EmailDraftStatus = 'pending' | 'approved' | 'rejected' | 'sent' | 'failed';
@@ -48,6 +49,7 @@ export type EncryptedEmailDraftPayload = {
 	encrypted_metadata?: JsonObject;
 	encrypted_session_summary?: JsonObject;
 	idempotency_key?: string;
+	options: SessionOptions;
 };
 
 export type EmailDraftSendFields = {

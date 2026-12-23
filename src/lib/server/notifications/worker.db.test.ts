@@ -45,7 +45,8 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 				encrypted_to: envelope('UkVDSVBJRU5U'),
 				encrypted_from_email: envelope(),
 				encrypted_subject: envelope('U1VCSkVDVA'),
-				encrypted_html: envelope()
+				encrypted_html: envelope(),
+				options: { encryptedReplyKey: null, replacesSessionId: null }
 			}
 		});
 		return sessionId;

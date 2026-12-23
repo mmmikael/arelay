@@ -1,4 +1,5 @@
 import type { JsonObject } from '$lib/server/db';
+import type { SessionOptions } from '$lib/server/session-options';
 
 export type SpendRequestStatus = 'pending' | 'approved' | 'rejected' | 'paid' | 'failed';
 
@@ -38,6 +39,7 @@ export type EncryptedSpendRequestPayload = {
 	encrypted_metadata?: JsonObject;
 	encrypted_session_summary?: JsonObject;
 	idempotency_key?: string;
+	options: SessionOptions;
 };
 
 /** Plaintext fields the reviewer's browser sends when approving (used to charge). */

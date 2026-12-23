@@ -10,6 +10,7 @@ import {
 	rejectPlaintextPayload,
 	requireOwnerE2eeForAgent
 } from '$lib/server/e2ee-policy';
+import { parseSessionOptions } from '$lib/server/session-options';
 import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 
 export const GET: RequestHandler = async ({ locals }) => {
@@ -53,6 +54,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		);
 	}
 
+	const options = parseSessionOptions(body);
+	if (!options.ok) return json({ error: options.error }, { status: 400 });
+
 	const sessionLimit = await reserveAgentSessionCreate(ownerUserId);
 	if (!sessionLimit.ok) {
 		return routeRateLimitResponse(
@@ -64,7 +68,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
 	const quota = await validateEnvelopeStorage(
 		ownerUserId,
-		encryptedJsonBytes(body.encrypted_title, body.encrypted_summary)
+		encryptedJsonBytes(
+			body.encrypted_title,
+			body.encrypted_summary,
+			options.value.encryptedReplyKey
+		)
 	);
 	if (!quota.ok) {
 		return json({ error: quota.error }, { status: quota.status });
@@ -75,7 +83,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		id,
 		ownerUserId,
 		encryptedTitle: body.encrypted_title,
-		encryptedSummary: body.encrypted_summary ?? null
+		encryptedSummary: body.encrypted_summary ?? null,
+		options: options.value
 	});
 
 	return json({ session: toSessionView(session) }, { status: 201 });

@@ -1,5 +1,6 @@
 import type { TransactionSql } from 'postgres';
 import { getDb } from '$lib/server/db-connection';
+import { waitingCondition } from '../waiting';
 import { areNotificationsEnabled } from './config';
 
 export type NotificationKind = 'approval';
@@ -182,8 +183,7 @@ export async function countStillWaiting(sessionIds: string[]): Promise<number> {
 		LEFT JOIN email_drafts d ON d.session_id = s.id
 		LEFT JOIN spend_requests r ON r.session_id = s.id
 		WHERE s.id = ANY(${sessionIds}::uuid[])
-			AND s.archived_at IS NULL
-			AND (d.status = 'pending' OR r.status = 'pending')
+			AND ${waitingCondition(db)}
 	`;
 	return count;
 }
@@ -236,7 +236,7 @@ export async function dailyCounts(
 	const [row] = await db<Array<{ unread: number; waiting: number }>>`
 		SELECT
 			COUNT(*) FILTER (WHERE s.read_at IS NULL AND s.created_at > ${since})::int AS unread,
-			COUNT(*) FILTER (WHERE d.status = 'pending' OR r.status = 'pending')::int AS waiting
+			COUNT(*) FILTER (WHERE ${waitingCondition(db)})::int AS waiting
 		FROM inbox_sessions s
 		LEFT JOIN email_drafts d ON d.session_id = s.id
 		LEFT JOIN spend_requests r ON r.session_id = s.id

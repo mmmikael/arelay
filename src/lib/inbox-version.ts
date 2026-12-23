@@ -18,6 +18,7 @@ export type InboxVersionInput = {
 	emailDraftCount: number;
 	latestEmailDraftUpdatedAt: string | Date | null;
 	archivedCount: number;
+	waitingCount: number;
 };
 
 export function computeInboxVersionToken(input: InboxVersionInput): string {
@@ -31,7 +32,9 @@ export function computeInboxVersionToken(input: InboxVersionInput): string {
 		// Archive/unarchive does not change any of the counts above (we do not
 		// bump updated_at), so the archived count is what lets the poll detect
 		// it across tabs and devices.
-		input.archivedCount
+		input.archivedCount,
+		// Answered and expired questions, and spend decisions, change nothing else here.
+		input.waitingCount
 	].join(':');
 }
 
@@ -39,6 +42,8 @@ export type InboxSessionStats = {
 	sessionCount: number;
 	readCount: number;
 	archivedCount: number;
+	/** Requests that still need a decision or an answer. */
+	waitingCount: number;
 	latestUpdatedAt: Date | null;
 };
 
@@ -60,6 +65,7 @@ export function inboxVersionFromStats(
 		storageUsedBytes,
 		emailDraftCount: draftStats.draftCount,
 		latestEmailDraftUpdatedAt: draftStats.latestUpdatedAt,
-		archivedCount: sessionStats.archivedCount
+		archivedCount: sessionStats.archivedCount,
+		waitingCount: sessionStats.waitingCount
 	});
 }

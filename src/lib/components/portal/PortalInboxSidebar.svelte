@@ -16,10 +16,12 @@
 		type SidebarFilter,
 		type SidebarSessionIcon
 	} from '$lib/portal/sidebar-types';
+	import { questionStatus } from '$lib/session-reply';
 	import { forgetSessionPrefetch, prefetchSessionOnIntent } from '$lib/session-prefetch';
 	import Archive from '@lucide/svelte/icons/archive';
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
 	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -54,6 +56,9 @@
 		is_read: boolean;
 		artifact_count?: number;
 		is_archived?: boolean;
+		delivery_type?: string;
+		expires_at?: string | Date | null;
+		replied?: boolean;
 	};
 
 	type EmailDraftSummary = {
@@ -241,6 +246,7 @@
 	): SidebarSessionIcon {
 		if (emailDraft) return 'email';
 		if (spendRequest) return 'payment';
+		if (session.delivery_type === 'question') return 'question';
 		const meta = sessionMeta(session);
 		return resolveSidebarSessionIcon(meta.icon, meta.title);
 	}
@@ -267,6 +273,8 @@
 				return 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400';
 			case 'email':
 				return 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400';
+			case 'question':
+				return 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400';
 			case 'payment':
 				return 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300';
 			default:
@@ -294,6 +302,7 @@
 
 	type MetadataPart =
 		| { kind: 'text'; text: string; unread?: boolean }
+		| { kind: 'question'; status: ReturnType<typeof questionStatus> }
 		| { kind: 'email-draft'; status: string }
 		| { kind: 'spend-request'; status: string };
 
@@ -314,6 +323,11 @@
 		}
 		if (spendRequest) {
 			parts.push({ kind: 'spend-request', status: spendRequest.status });
+		}
+		if (session.delivery_type === 'question') {
+			parts.push({ kind: 'question', status: questionStatus(session) });
+		} else if (session.replied && !emailDraft && !spendRequest) {
+			parts.push({ kind: 'text', text: 'Replied' });
 		}
 		if (!session.is_read) {
 			parts.push({ kind: 'text', text: 'Unread', unread: true });
@@ -1028,6 +1042,8 @@
 											<BarChart3 class="h-4 w-4" />
 										{:else if iconKind === 'email'}
 											<Mail class="h-4 w-4" />
+										{:else if iconKind === 'question'}
+											<CircleHelp class="h-4 w-4" />
 										{:else if iconKind === 'payment'}
 											<CreditCard class="h-4 w-4" />
 										{:else}
@@ -1106,6 +1122,17 @@
 														>{spendRequestStatusLabel(part.status)}</span
 													>
 												</span>
+											{:else if part.kind === 'question'}
+												<span
+													class="shrink-0 {part.status === 'pending'
+														? 'font-medium text-amber-600 dark:text-amber-400'
+														: ''}"
+													>{part.status === 'pending'
+														? 'Needs your answer'
+														: part.status === 'answered'
+															? 'Answered'
+															: 'Expired'}</span
+												>
 											{:else}
 												<span
 													class="shrink-0 {part.unread

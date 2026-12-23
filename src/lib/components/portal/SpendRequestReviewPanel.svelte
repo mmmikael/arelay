@@ -3,6 +3,8 @@
 	import { decryptString, encryptString, type EncryptedEnvelope } from '$lib/e2ee';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { formatSpendAmount, spendRequestStatusLabel } from '$lib/spend-request-status';
+	import RejectDialog from '$lib/components/portal/RejectDialog.svelte';
+	import ReplyNote from '$lib/components/portal/ReplyNote.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
 	import Input from '$lib/components/ui/input/input.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
@@ -15,6 +17,8 @@
 		stripeTestMode: boolean;
 		sessionId: string;
 		e2eeConfigured: boolean;
+		encryptedReplyKey?: JsonObject | null;
+		reply?: { encrypted_copy: JsonObject } | null;
 		onUnlock?: () => Promise<boolean>;
 	};
 
@@ -24,6 +28,8 @@
 		stripeTestMode,
 		sessionId,
 		e2eeConfigured,
+		encryptedReplyKey = null,
+		reply = null,
 		onUnlock
 	}: Props = $props();
 
@@ -46,6 +52,7 @@
 	let actionBusy = $state(false);
 	let actionError = $state('');
 	let approveDialogOpen = $state(false);
+	let rejectDialogOpen = $state(false);
 
 	const needsUnlock = $derived(Boolean($e2eePrivateKey) === false);
 
@@ -173,20 +180,8 @@
 		}
 	}
 
-	async function rejectSpendRequest() {
-		if (actionBusy || spendRequest.status !== 'pending') return;
-		actionBusy = true;
-		actionError = '';
-		try {
-			const res = await fetch(`/api/sessions/${sessionId}/spend/reject`, { method: 'POST' });
-			const result = await res.json();
-			if (!res.ok) throw new Error(result.error || 'Could not reject spend request');
-			await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
-		} catch (err) {
-			actionError = err instanceof Error ? err.message : 'Could not reject spend request';
-		} finally {
-			actionBusy = false;
-		}
+	async function afterReject() {
+		await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
 	}
 </script>
 
@@ -274,6 +269,10 @@
 				</details>
 			{/if}
 
+			{#if spendRequest.status === 'rejected' && reply}
+				<ReplyNote copy={reply.encrypted_copy} />
+			{/if}
+
 			{#if spendRequest.status === 'paid'}
 				<div
 					class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
@@ -320,7 +319,7 @@
 							: 'Approve & pay'}
 				</Button>
 				{#if spendRequest.status === 'pending'}
-					<Button variant="outline" disabled={actionBusy} onclick={rejectSpendRequest}
+					<Button variant="outline" disabled={actionBusy} onclick={() => (rejectDialogOpen = true)}
 						>Reject</Button
 					>
 				{/if}
@@ -371,3 +370,11 @@
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
+
+<RejectDialog
+	bind:open={rejectDialogOpen}
+	url="/api/sessions/{sessionId}/spend/reject"
+	{encryptedReplyKey}
+	description="Nothing is charged."
+	onRejected={afterReject}
+/>
