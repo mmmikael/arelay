@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import {
 	encryptBytes,
 	encryptString,
@@ -261,6 +262,11 @@ export class ArelayClient {
 		return session;
 	}
 
+	/** Tied to the token, so the same name used by two agents gives two unrelated keys. */
+	#threadKey(name: string): string {
+		return createHmac('sha256', this.#token).update(`arelay-thread:${name}`).digest('base64url');
+	}
+
 	/**
 	 * Create a request the human can reply to. The one-time public key travels encrypted to
 	 * the human, so the relay cannot write a reply in their name.
@@ -359,6 +365,8 @@ export class ArelayClient {
 		allowReply?: boolean;
 		/** Something broke, or will break without the human. Notifies them. */
 		problem?: boolean;
+		/** Name of a recurring job. Its deliveries fold into one row. Only a keyed hash is sent. */
+		thread?: string;
 	}): Promise<SessionView> {
 		const publicKey = await this.#publicKey();
 		const [encryptedTitle, encryptedSummary] = await Promise.all([
@@ -369,7 +377,8 @@ export class ArelayClient {
 			encrypted: true,
 			encrypted_title: encryptedTitle,
 			encrypted_summary: encryptedSummary,
-			attention: input.problem ? 'problem' : undefined
+			attention: input.problem ? 'problem' : undefined,
+			thread_key: input.thread ? this.#threadKey(input.thread) : undefined
 		};
 		const { session } = input.allowReply
 			? await this.#createWithReply<{ session: SessionView }>('/api/agent/sessions', body)
@@ -447,9 +456,10 @@ export class ArelayClient {
 		files: DeliverFile[];
 		allowReply?: boolean;
 		problem?: boolean;
+		thread?: string;
 	}): Promise<DeliverResult> {
-		if (input.sessionId && (input.allowReply || input.problem)) {
-			throw new Error('A reply box and a problem mark work only for a new session.');
+		if (input.sessionId && (input.allowReply || input.problem || input.thread)) {
+			throw new Error('A reply box, a problem mark and a thread work only for a new session.');
 		}
 		if (input.files.length === 0) {
 			throw new Error('At least one file is required.');
@@ -461,7 +471,8 @@ export class ArelayClient {
 					title: input.title,
 					summary: input.summary,
 					allowReply: input.allowReply,
-					problem: input.problem
+					problem: input.problem,
+					thread: input.thread
 				})
 			).id;
 

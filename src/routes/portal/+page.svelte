@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
+	import DailyBrief from '$lib/components/portal/DailyBrief.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -9,8 +10,11 @@
 	<title>{needsYouTitlePrefix(data.sessions)}Agent Relay</title>
 </svelte:head>
 
-<div class="hidden h-full sm:flex sm:items-center sm:justify-center">
-	{#if data.sessions.length === 0}
+{#if data.sessions.length > 0}
+	<!-- Phones show the list here, and the brief at /portal/brief. -->
+	<div class="hidden sm:block"><DailyBrief sessions={data.sessions} /></div>
+{:else}
+	<div class="hidden h-full sm:flex sm:items-center sm:justify-center">
 		<div
 			class="max-w-lg rounded-xl border border-slate-100 bg-white p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-none"
 		>
@@ -36,12 +40,5 @@ POST /api/agent/sessions/&lt;id&gt;/artifacts
 				</p>
 			</div>
 		</div>
-	{:else}
-		<div class="max-w-md text-center">
-			<h1 class="text-xl font-semibold text-slate-900 dark:text-slate-100">Select a delivery</h1>
-			<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-				Choose a session from the list to preview artifacts and download files.
-			</p>
-		</div>
-	{/if}
-</div>
+	</div>
+{/if}

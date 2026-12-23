@@ -13,12 +13,16 @@ export type SessionOptions = {
 	encryptedReplyKey: JsonObject | null;
 	replacesSessionId: string | null;
 	attention: Attention;
+	/** Says which deliveries come from the same recurring job, without its name. */
+	threadKey: string | null;
 	/** Set from the token of the request, never from its body. */
 	agentTokenId: string | null;
 };
 
 /** An encrypted public key is about 300 characters. */
 const MAX_REPLY_KEY_LENGTH = 2 * 1024;
+/** HMAC-SHA256 in base64url. */
+const THREAD_KEY = /^[A-Za-z0-9_-]{43}$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function parseSessionOptions(
@@ -39,9 +43,19 @@ export function parseSessionOptions(
 	if (attention !== 'info' && attention !== 'problem') {
 		return { ok: false, error: 'attention must be info or problem' };
 	}
+	const threadKey = body.thread_key ?? null;
+	if (threadKey !== null && (typeof threadKey !== 'string' || !THREAD_KEY.test(threadKey))) {
+		return { ok: false, error: 'thread_key must be a base64url HMAC-SHA256 when provided' };
+	}
 	return {
 		ok: true,
-		value: { encryptedReplyKey: key, replacesSessionId: replaces, attention, agentTokenId: null }
+		value: {
+			encryptedReplyKey: key,
+			replacesSessionId: replaces,
+			attention,
+			threadKey,
+			agentTokenId: null
+		}
 	};
 }
 
@@ -51,12 +65,13 @@ export async function saveSessionOptions(
 	ownerUserId: string,
 	options: SessionOptions
 ): Promise<void> {
-	const { encryptedReplyKey, replacesSessionId, attention, agentTokenId } = options;
+	const { encryptedReplyKey, replacesSessionId, attention, threadKey, agentTokenId } = options;
 	// The replaced session may be deleted by now, or belong to someone else: then no link.
 	await tx`
 		UPDATE inbox_sessions
 		SET attention = ${attention},
 			agent_token_id = ${agentTokenId},
+			thread_key = ${threadKey},
 			encrypted_reply_key = ${encryptedReplyKey ? tx.json(encryptedReplyKey) : null},
 			replaces_session_id = (
 				SELECT id FROM inbox_sessions

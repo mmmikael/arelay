@@ -112,6 +112,8 @@ export const inboxSessions = pgTable(
 		agentTokenId: uuid('agent_token_id').references(() => agentApiTokens.id, {
 			onDelete: 'set null'
 		}),
+		/** A keyed hash of a recurring job's name, made by the agent. */
+		threadKey: text('thread_key'),
 		readAt: timestamp('read_at', { withTimezone: true }),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

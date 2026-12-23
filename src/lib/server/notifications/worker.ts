@@ -103,7 +103,7 @@ async function sendDueDaily(origin: string, now: Date): Promise<void> {
 				origin,
 				content: dailyEmailContent({
 					...counts,
-					url: `${origin}/portal`,
+					url: `${origin}/portal/brief`,
 					unsubscribeUrl: stop.url
 				}),
 				headers: stop.headers,

@@ -2,13 +2,15 @@
 	import BulkEmailApproval from './BulkEmailApproval.svelte';
 	import { approvableDraftIds } from '$lib/bulk-email-approval';
 	import { goto, invalidate } from '$app/navigation';
+	import { page } from '$app/stores';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { emailDraftStatusClass, emailDraftStatusLabel } from '$lib/email-draft-status';
 	import { spendRequestStatusClass, spendRequestStatusLabel } from '$lib/spend-request-status';
 	import { ENSURE_E2EE_UNLOCK_KEY, type EnsureE2eeUnlock } from '$lib/portal-context';
 	import { resolveSidebarSessionIcon } from '$lib/portal/sidebar-icon';
-	import { countActiveSessions, filterSidebarSessions, needsYou } from '$lib/portal/sidebar-filter';
+	import { arrangeSidebar } from '$lib/portal/arrange-sidebar';
+	import { countActiveSessions, filterSidebarSessions } from '$lib/portal/sidebar-filter';
 	import {
 		EMAIL_DRAFT_SIDEBAR_DESCRIPTION,
 		SIDEBAR_ARCHIVE_FILTER_ENABLED,
@@ -33,6 +35,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Mail from '@lucide/svelte/icons/mail';
 	import MailOpen from '@lucide/svelte/icons/mail-open';
+	import Newspaper from '@lucide/svelte/icons/newspaper';
 	import Server from '@lucide/svelte/icons/server';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -62,6 +65,7 @@
 		replied?: boolean;
 		attention?: string;
 		needs_you?: boolean;
+		thread_key?: string | null;
 	};
 
 	type EmailDraftSummary = {
@@ -163,17 +167,25 @@
 		)
 	);
 
-	// The full list starts with what needs the user.
+	let expandedJobs = $state<ReadonlySet<string>>(new Set());
+	const arrangement = $derived(
+		arrangeSidebar(filteredSessions, {
+			filter: activeFilter,
+			activeSessionId,
+			expanded: expandedJobs,
+			fold: !selectionMode
+		})
+	);
+	const orderedSessions = $derived(arrangement.rows);
+	const needsCount = $derived(arrangement.needsCount);
+	/** The full list starts with what needs the user. */
 	const sectioned = $derived(activeFilter === 'all' && filteredSessions.length > 0);
-	const needing = $derived(
-		sectioned ? filteredSessions.filter((session) => needsYou(session, activeSessionId)) : []
-	);
-	const needsCount = $derived(needing.length);
-	const orderedSessions = $derived(
-		needsCount
-			? [...needing, ...filteredSessions.filter((session) => !needing.includes(session))]
-			: filteredSessions
-	);
+
+	function toggleJob(key: string) {
+		const next = new Set(expandedJobs);
+		if (!next.delete(key)) next.add(key);
+		expandedJobs = next;
+	}
 
 	const activeFilterLabel = $derived(
 		FILTER_OPTIONS.find((filter) => filter.id === activeFilter)?.label ?? 'All'
@@ -865,9 +877,14 @@
 				<ChevronLeft class="h-4 w-4" />
 			</button>
 		</div>
-		<p class="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
-			Work delivered by your agents
-		</p>
+		<a
+			href="/portal/brief"
+			aria-current={$page.url.pathname === '/portal/brief' ? 'page' : undefined}
+			class="mt-1 inline-flex items-center gap-1.5 text-[13px] text-[#2563eb] hover:underline dark:text-blue-300"
+		>
+			<Newspaper class="h-3.5 w-3.5" />
+			Daily brief
+		</a>
 
 		<div class="mt-3.5 flex items-center gap-2">
 			<div class="relative min-w-0 flex-1" bind:this={filterMenuEl}>
@@ -1025,6 +1042,7 @@
 							{@render heading('Everything else')}
 						</li>
 					{/if}
+					{@const earlier = arrangement.earlier.get(session.id)}
 					{@const isCurrent = activeSessionId === session.id}
 					{@const isPending =
 						activeSessionId !== session.id &&
@@ -1261,6 +1279,19 @@
 								</div>
 							{/if}
 						</div>
+						{#if earlier}
+							<button
+								type="button"
+								onclick={() => toggleJob(earlier.key)}
+								aria-expanded={earlier.expanded}
+								class="mt-0.5 flex w-full items-center gap-1 rounded-md px-3 py-1 text-left text-[12px] text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+							>
+								<ChevronRight
+									class="h-3.5 w-3.5 transition-transform {earlier.expanded ? 'rotate-90' : ''}"
+								/>
+								{earlier.count} earlier{earlier.unread ? ` · ${earlier.unread} unread` : ''}
+							</button>
+						{/if}
 					</li>
 				{/each}
 			</ul>

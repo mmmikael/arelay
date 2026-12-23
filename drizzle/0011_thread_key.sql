@@ -1,0 +1,1 @@
+ALTER TABLE "inbox_sessions" ADD COLUMN "thread_key" text;

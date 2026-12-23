@@ -62,6 +62,7 @@ describe.skipIf(!TEST_DB_URL)('replies to agents', () => {
 		encryptedReplyKey: await replyKey(),
 		replacesSessionId,
 		attention: 'info' as const,
+		threadKey: null,
 		agentTokenId: null
 	});
 	const ask = async (expiresAt: Date | null = null) =>

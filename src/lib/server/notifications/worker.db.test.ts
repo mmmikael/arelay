@@ -49,7 +49,13 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 			id: randomUUID(),
 			ownerUserId: userId,
 			encryptedTitle: envelope(),
-			options: { encryptedReplyKey: null, replacesSessionId: null, attention, agentTokenId: agent }
+			options: {
+				encryptedReplyKey: null,
+				replacesSessionId: null,
+				attention,
+				threadKey: null,
+				agentTokenId: agent
+			}
 		});
 		return id;
 	}
@@ -69,6 +75,7 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 					encryptedReplyKey: null,
 					replacesSessionId: null,
 					attention: 'info',
+					threadKey: null,
 					agentTokenId: agent
 				}
 			}
