@@ -2,6 +2,9 @@ import type { JsonObject } from '$lib/server/db';
 
 export const MAX_ENCRYPTED_FIELD_LENGTH = 512 * 1024;
 
+/** Everything except the ciphertext (version, algorithm, ephemeral key, IV). Real envelopes use ~200. */
+export const MAX_ENVELOPE_METADATA_LENGTH = 2 * 1024;
+
 function isJsonObject(value: unknown): value is JsonObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -18,6 +21,11 @@ function isEncryptedEnvelopeCore(
 		typeof record.iv !== 'string' ||
 		record.iv.length === 0
 	) {
+		return false;
+	}
+
+	// The ciphertext has its own limit; without this, epk or unknown keys could carry any amount of data.
+	if (JSON.stringify({ ...record, ciphertext: undefined }).length > MAX_ENVELOPE_METADATA_LENGTH) {
 		return false;
 	}
 

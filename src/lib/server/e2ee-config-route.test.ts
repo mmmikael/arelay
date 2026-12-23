@@ -13,6 +13,9 @@ vi.mock('$lib/server/db', () => ({
 	upsertE2eeConfig: vi.fn()
 }));
 
+vi.mock('$lib/server/passkey-reauth', () => ({ verifyExistingPasskey: vi.fn() }));
+
+import { verifyExistingPasskey } from '$lib/server/passkey-reauth';
 import { getE2eeConfig, listCredentialsForUser, upsertE2eeConfig } from '$lib/server/db';
 
 function humanLocals() {
@@ -28,6 +31,7 @@ describe('POST /api/e2ee/config', () => {
 		vi.mocked(getE2eeConfig).mockReset();
 		vi.mocked(listCredentialsForUser).mockReset();
 		vi.mocked(upsertE2eeConfig).mockReset();
+		vi.mocked(verifyExistingPasskey).mockReset();
 	});
 
 	it('requires confirmOverwrite when replacing an existing public key', async () => {
@@ -116,7 +120,37 @@ describe('POST /api/e2ee/config', () => {
 		expect(upsertE2eeConfig).toHaveBeenCalled();
 	});
 
-	it('accepts confirmOverwrite for key replacement', async () => {
+	it('refuses key replacement without a fresh passkey check', async () => {
+		vi.mocked(getE2eeConfig).mockResolvedValue({
+			public_key_jwk: testPublicKeyJwk,
+			encrypted_private_key: testEncryptedPrivateKey,
+			passkey_credential_id: null
+		} as unknown as Awaited<ReturnType<typeof getE2eeConfig>>);
+		vi.mocked(verifyExistingPasskey).mockResolvedValue({
+			ok: false,
+			status: 403,
+			error: 'Verify an existing passkey to continue.'
+		});
+
+		const response = await postE2eeConfig({
+			locals: humanLocals(),
+			request: new Request('http://localhost/api/e2ee/config', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					publicKeyJwk: { ...testPublicKeyJwk, x: TEST_P256_COORD.slice(0, -1) + 'B' },
+					encryptedPrivateKey: testEncryptedPrivateKey,
+					confirmOverwrite: true
+				})
+			})
+		} as Parameters<typeof postE2eeConfig>[0]);
+
+		expect(response.status).toBe(403);
+		expect(upsertE2eeConfig).not.toHaveBeenCalled();
+	});
+
+	it('accepts confirmOverwrite with a verified passkey', async () => {
+		vi.mocked(verifyExistingPasskey).mockResolvedValue({ ok: true, credentials: [] });
 		vi.mocked(getE2eeConfig).mockResolvedValue({
 			public_key_jwk: testPublicKeyJwk,
 			encrypted_private_key: testEncryptedPrivateKey,

@@ -171,8 +171,9 @@
 						to you.
 					</li>
 					<li>
-						HTML and Markdown previews render in sandboxed iframes with external URLs stripped.
-						Public authentication endpoints and agent endpoints are rate limited.
+						HTML and Markdown previews render in sandboxed iframes. Remote images stay blocked until
+						you choose to load them. Public authentication endpoints and agent endpoints are rate
+						limited.
 					</li>
 				</ul>
 				<h3
@@ -238,7 +239,8 @@
 					</li>
 					<li>
 						<strong>Umami</strong> (self-hosted on Railway) — privacy-preserving page analytics with no
-						cookies; you can exclude your own visits from your account page.
+						cookies, on public pages only. Its script is never loaded, and nothing is reported from your
+						inbox. You can exclude your own visits from your account page.
 					</li>
 				</ul>
 				<p>

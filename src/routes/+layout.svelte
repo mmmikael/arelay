@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '../app.css';
+	import { afterNavigate } from '$app/navigation';
+	import { trackPageview } from '$lib/umami';
 	import { syncUmamiOptOut } from '$lib/umami-opt-out';
 	import { onMount } from 'svelte';
 	import type { LayoutData } from './$types';
@@ -9,12 +11,13 @@
 	onMount(() => {
 		syncUmamiOptOut();
 	});
+
+	afterNavigate(({ from, to }) => {
+		if (data.umami && to) void trackPageview(data.umami, to.url, from?.url ?? null);
+	});
 </script>
 
 <svelte:head>
-	{#if data.umami}
-		<script defer src={data.umami.scriptUrl} data-website-id={data.umami.websiteId}></script>
-	{/if}
 	{#if data.seo.canonicalUrl}
 		<link rel="canonical" href={data.seo.canonicalUrl} />
 	{/if}

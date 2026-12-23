@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { EMAIL_REVIEW_RELAY_PLUGIN_ID, requirePlugin } from '$lib/plugins';
 import { getSession } from '$lib/server/db';
 import { routeJsonError } from '$lib/server/api-error';
+import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 import {
 	getEmailDraftBySessionId,
 	getSessionDeliveryType,
@@ -69,6 +70,15 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	const parsed = parseEmailDraftReviewBody(body);
 	if (!parsed.ok) {
 		return routeJsonError(locals, 400, parsed.error);
+	}
+
+	const quota = await validateEnvelopeStorage(
+		userId,
+		encryptedJsonBytes(parsed.value.encrypted_review),
+		encryptedJsonBytes(draft.encrypted_review)
+	);
+	if (!quota.ok) {
+		return routeJsonError(locals, quota.status, quota.error);
 	}
 
 	const updated = await updateEmailDraftReview({

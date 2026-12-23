@@ -10,6 +10,7 @@ import {
 	requireOwnerE2eeForAgent
 } from '$lib/server/e2ee-policy';
 import { routeJsonError } from '$lib/server/api-error';
+import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 import {
 	getEmailDraftBySessionId,
 	getSessionDeliveryType,
@@ -47,6 +48,14 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 		!isEncryptedEnvelope(body.encrypted_summary)
 	) {
 		return routeJsonError(locals, 400, 'encrypted_summary must be a valid envelope when provided');
+	}
+
+	const quota = await validateEnvelopeStorage(
+		locals.agentUser!.id,
+		encryptedJsonBytes(body.encrypted_title, body.encrypted_summary)
+	);
+	if (!quota.ok) {
+		return json({ error: quota.error }, { status: quota.status });
 	}
 
 	const session = await updateEncryptedSession(sessionId, locals.agentUser!.id, {

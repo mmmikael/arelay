@@ -19,6 +19,11 @@ import {
 	type RequestContext
 } from '$lib/server/http-response';
 import { createRequestLogger, rootLogger } from '$lib/server/logger';
+import {
+	declaredBodyTooLarge,
+	limitUndeclaredBody,
+	requestBodyLimitBytes
+} from '$lib/server/request-body-limit';
 import { resolveRequestId } from '$lib/server/request-id';
 import { getRequestClientIp } from '$lib/server/request-client-ip';
 import { getSessionCookieName, verifySession } from '$lib/server/session';
@@ -72,8 +77,8 @@ function allowUmamiInCsp(response: Response): void {
 	const csp = response.headers.get('content-security-policy');
 	if (!csp) return;
 
-	let next = appendSourceToCspDirective(csp, 'script-src', origin);
-	next = appendSourceToCspDirective(next, 'connect-src', origin);
+	// Page views are sent by our own code (see $lib/umami), so no script source is allowed.
+	const next = appendSourceToCspDirective(csp, 'connect-src', origin);
 
 	if (next !== csp) {
 		response.headers.set('content-security-policy', next);
@@ -133,6 +138,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.currentPasskeyId = null;
 	event.locals.authenticated = false;
 	event.locals.user = null;
+
+	const bodyLimit = requestBodyLimitBytes(path);
+	if (bodyLimit !== null) {
+		if (declaredBodyTooLarge(event.request, bodyLimit)) {
+			return hookJsonError(ctx, 413, 'Request body too large.');
+		}
+		event.request = limitUndeclaredBody(event.request, bodyLimit);
+	}
 
 	if (path === '/health' || path === '/health/ready') {
 		return handleHealthRequest(ctx, event, resolve);

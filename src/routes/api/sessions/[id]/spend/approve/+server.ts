@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { SPEND_REVIEW_RELAY_PLUGIN_ID, requirePlugin } from '$lib/plugins';
 import { getSession } from '$lib/server/db';
 import { routeJsonError } from '$lib/server/api-error';
+import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 import {
 	executeApprovedSpendRequest,
 	getSessionDeliveryType,
@@ -55,6 +56,13 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		return routeJsonError(locals, 400, parsed.error);
 	}
 	const approveFields = parsed.value;
+	const quota = await validateEnvelopeStorage(
+		userId,
+		encryptedJsonBytes(approveFields.encrypted_receipt)
+	);
+	if (!quota.ok) {
+		return routeJsonError(locals, quota.status, quota.error);
+	}
 	const chargeFields = {
 		payee: approveFields.payee,
 		amount_minor: approveFields.amount_minor,

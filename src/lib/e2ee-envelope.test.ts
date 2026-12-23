@@ -26,6 +26,13 @@ describe('isEncryptedEnvelope', () => {
 		expect(isEncryptedEnvelope(oversized, 10)).toBe(false);
 	});
 
+	it('rejects data hidden outside the ciphertext', () => {
+		const junk = 'x'.repeat(3000);
+		expect(isEncryptedEnvelope({ ...envelope, epk: { ...envelope.epk, junk } })).toBe(false);
+		expect(isEncryptedEnvelope({ ...envelope, junk })).toBe(false);
+		expect(isEncryptedEnvelope({ ...envelope, iv: junk })).toBe(false);
+	});
+
 	it('accepts artifact payload envelopes without inline ciphertext', () => {
 		const { ciphertext: _ciphertext, ...payload } = envelope;
 		expect(isEncryptedArtifactPayload(payload)).toBe(true);

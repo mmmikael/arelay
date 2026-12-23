@@ -10,6 +10,7 @@ import {
 	rejectPlaintextPayload,
 	requireOwnerE2eeForAgent
 } from '$lib/server/e2ee-policy';
+import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 
 export const GET: RequestHandler = async ({ locals }) => {
 	const sessions = await listSessions(locals.agentUser!.id);
@@ -59,6 +60,14 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			sessionLimit.retryAfterSeconds,
 			AGENT_SESSION_LIMIT_ERROR
 		);
+	}
+
+	const quota = await validateEnvelopeStorage(
+		ownerUserId,
+		encryptedJsonBytes(body.encrypted_title, body.encrypted_summary)
+	);
+	if (!quota.ok) {
+		return json({ error: quota.error }, { status: quota.status });
 	}
 
 	const id = crypto.randomUUID();

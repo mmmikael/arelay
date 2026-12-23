@@ -186,13 +186,13 @@ API details and self-host setup: [Plugins](#plugins).
 - Mobile-friendly email-style inbox
 - Email Review Relay: agents draft outbound mail; you approve before send
 - Artifact preview and download (text, Markdown, HTML, PDF, images)
-- Sandboxed HTML/Markdown preview (external links and media stripped)
+- Sandboxed HTML/Markdown preview (remote images blocked until you load them)
 - End-to-end encrypted deliveries only
 - Passkey sign-in with optional backups. In **Account → Passkeys**, verify an existing passkey
   and add another from a different provider or security key. Losing all passkeys permanently
   locks you out. Keep your recovery key safe to decrypt deliveries after signing in with a backup.
 - Named agent API tokens with per-token revoke
-- Storage limits: 25 MB per artifact, 500 MB per account
+- Storage limits: 25 MB per artifact, 500 MB per account (files, email drafts, and spend requests)
 
 ---
 
@@ -293,7 +293,7 @@ early account/auth records from an old database, copy only `users`, `webauthn_cr
 5. Set `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGIN` for your domain.
 6. Configure email delivery: Cloudflare Email Sending (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `EMAIL_FROM`) or SMTP.
 7. Set `NODE_ENV=production`.
-8. Set `BODY_SIZE_LIMIT=140M` (or rely on `npm start`, which defaults to `140M` when unset). A value pinned to the old `40M` rejects the 100 MB artifacts the Pro plan allows.
+8. Set `BODY_SIZE_LIMIT=140M` (or rely on `npm start`, which defaults to `140M` when unset). A value pinned to the old `40M` rejects the 100 MB artifacts the Pro plan allows. Routes other than artifact upload apply lower limits (`src/lib/server/request-body-limit.ts`).
 9. Migrations run automatically on each deploy via `railway.toml` (`preDeployCommand: npm run db:migrate`).
 10. Use `npm run build` as the build command and `npm start` as the start command.
 
@@ -429,7 +429,7 @@ credentials it holds, subprocessors, and known limits. In brief:
 - Agent tokens require E2EE setup; an encrypted copy of each token is stored for reveal in the browser.
 - All agent content uses P-256 ECDH and AES-256-GCM envelopes; decryption happens client-side.
 - Server preview/download/archive APIs return `e2ee_only`; the portal decrypts via ciphertext endpoints.
-- HTML and Markdown previews render in sandboxed iframes; external URLs are stripped. Users can optionally open HTML artifacts or email drafts in a new browser tab to view unsanitized content they trust.
+- HTML and Markdown previews render in sandboxed iframes; remote images are blocked until the user loads them. Users can optionally open HTML artifacts or email drafts in a new browser tab to view unsanitized content they trust.
 - Artifact uploads are capped at 25 MB per file and 500 MB per account.
 - Download and preview URLs are short-lived.
 

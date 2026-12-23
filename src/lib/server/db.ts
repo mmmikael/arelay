@@ -500,14 +500,56 @@ export async function getArtifact(id: string, ownerUserId?: string): Promise<Inb
 	return rows[0] ?? null;
 }
 
+/**
+ * Everything an account stores: artifact files plus the encrypted envelopes kept in
+ * PostgreSQL (delivery titles, email drafts, spend requests). pg_column_size reads the
+ * stored size without loading the content.
+ */
 export async function getAccountStorageUsedBytes(ownerUserId: string): Promise<number> {
 	await ensureSchema();
 	const db = getDb();
 	const rows = await db<{ total: string | number | null }[]>`
-		SELECT COALESCE(SUM(a.size_bytes), 0) AS total
-		FROM inbox_artifacts a
-		JOIN inbox_sessions s ON s.id = a.session_id
-		WHERE s.owner_user_id = ${ownerUserId}
+		SELECT
+			(
+				SELECT COALESCE(SUM(a.size_bytes), 0)
+				FROM inbox_artifacts a
+				JOIN inbox_sessions s ON s.id = a.session_id
+				WHERE s.owner_user_id = ${ownerUserId}
+			) + (
+				SELECT COALESCE(SUM(
+					COALESCE(pg_column_size(encrypted_title), 0) +
+					COALESCE(pg_column_size(encrypted_summary), 0)
+				), 0)
+				FROM inbox_sessions
+				WHERE owner_user_id = ${ownerUserId}
+			) + (
+				SELECT COALESCE(SUM(
+					COALESCE(pg_column_size(encrypted_to), 0) +
+					COALESCE(pg_column_size(encrypted_cc), 0) +
+					COALESCE(pg_column_size(encrypted_bcc), 0) +
+					COALESCE(pg_column_size(encrypted_from_email), 0) +
+					COALESCE(pg_column_size(encrypted_from_name), 0) +
+					COALESCE(pg_column_size(encrypted_subject), 0) +
+					COALESCE(pg_column_size(encrypted_html), 0) +
+					COALESCE(pg_column_size(encrypted_text), 0) +
+					COALESCE(pg_column_size(encrypted_metadata), 0) +
+					COALESCE(pg_column_size(encrypted_review), 0) +
+					COALESCE(pg_column_size(encrypted_sent), 0)
+				), 0)
+				FROM email_drafts
+				WHERE owner_user_id = ${ownerUserId}
+			) + (
+				SELECT COALESCE(SUM(
+					COALESCE(pg_column_size(encrypted_payee), 0) +
+					COALESCE(pg_column_size(encrypted_amount), 0) +
+					COALESCE(pg_column_size(encrypted_currency), 0) +
+					COALESCE(pg_column_size(encrypted_description), 0) +
+					COALESCE(pg_column_size(encrypted_metadata), 0) +
+					COALESCE(pg_column_size(encrypted_receipt), 0)
+				), 0)
+				FROM spend_requests
+				WHERE owner_user_id = ${ownerUserId}
+			) AS total
 	`;
 	return Number(rows[0]?.total ?? 0);
 }
