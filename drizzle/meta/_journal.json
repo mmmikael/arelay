@@ -92,6 +92,13 @@
       "when": 1798050185968,
       "tag": "0012_approval_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798050607774,
+      "tag": "0013_signed_approvals",
+      "breakpoints": true
     }
   ]
 }

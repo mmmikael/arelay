@@ -6,16 +6,33 @@ export type ApprovalSettings = {
 	encryptedRules: JsonObject | null;
 	/** Changes with every save, so one tab cannot overwrite the rules of another. */
 	rulesVersion: string | null;
+	/** Ask for a passkey before every email too. Payments always do. */
+	signEmails: boolean;
 };
 
 export async function getApprovalSettings(userId: string): Promise<ApprovalSettings> {
 	await ensureSchema();
-	const [row] = await getDb()<Array<{ encrypted_rules: JsonObject | null; version: string }>>`
-		SELECT encrypted_rules, md5(encrypted_rules::text) AS version
+	const [row] = await getDb()<
+		Array<{ encrypted_rules: JsonObject | null; version: string; sign_emails: boolean }>
+	>`
+		SELECT encrypted_rules, md5(encrypted_rules::text) AS version, sign_emails
 		FROM approval_settings
 		WHERE user_id = ${userId}
 	`;
-	return { encryptedRules: row?.encrypted_rules ?? null, rulesVersion: row?.version ?? null };
+	return {
+		encryptedRules: row?.encrypted_rules ?? null,
+		rulesVersion: row?.version ?? null,
+		signEmails: row?.sign_emails ?? false
+	};
+}
+
+export async function saveSignEmails(userId: string, signEmails: boolean): Promise<void> {
+	await ensureSchema();
+	await getDb()`
+		INSERT INTO approval_settings (user_id, sign_emails)
+		VALUES (${userId}, ${signEmails})
+		ON CONFLICT (user_id) DO UPDATE SET sign_emails = EXCLUDED.sign_emails, updated_at = NOW()
+	`;
 }
 
 /** False when the rules changed since `expectedVersion` was read. */

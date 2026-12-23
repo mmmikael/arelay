@@ -8,6 +8,7 @@
 	import AddPasskey from '$lib/components/portal/AddPasskey.svelte';
 	import ApprovalRules from '$lib/components/portal/ApprovalRules.svelte';
 	import NotificationSettings from '$lib/components/portal/NotificationSettings.svelte';
+	import SignEmailsSetting from '$lib/components/portal/SignEmailsSetting.svelte';
 	import RemovePasskey from '$lib/components/portal/RemovePasskey.svelte';
 	import PasskeyWarning from '$lib/components/portal/PasskeyWarning.svelte';
 	import Button from '$lib/components/ui/button/button.svelte';
@@ -588,6 +589,13 @@
 					...(data.plugins.spendReviewRelay ? (['spend'] as const) : []),
 					...(data.plugins.emailReviewRelay ? (['email'] as const) : [])
 				]}
+			/>
+		{/if}
+
+		{#if data.e2eeConfigured && data.plugins.emailReviewRelay}
+			<SignEmailsSetting
+				signEmails={data.approvals.signEmails}
+				payments={data.plugins.spendReviewRelay}
 			/>
 		{/if}
 
