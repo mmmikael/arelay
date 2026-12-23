@@ -7,9 +7,6 @@ export const STRICT_PREVIEW_SANDBOX = '';
  */
 export const HTML_ARTIFACT_PREVIEW_SANDBOX = 'allow-same-origin';
 
-/** Blob PDF previews need same-origin access; scripts remain blocked. */
-export const PDF_PREVIEW_SANDBOX = 'allow-same-origin';
-
 export const PREVIEW_REFERRER_POLICY = 'no-referrer' as const;
 
 /** Google Fonts and similar CDNs often expect a normal Referer on the CSS request. */

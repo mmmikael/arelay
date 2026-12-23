@@ -16,6 +16,9 @@ const PREVIEW_STYLES = `
 		background: #fff;
 	}
 	.wrap { max-width: 48rem; margin: 0 auto; }
+	.wrap > :first-child { margin-top: 0; }
+	.wrap:has(> table.data) { max-width: none; }
+	table.data { width: auto; font-size: 0.875rem; white-space: nowrap; }
 	h1, h2, h3 { font-weight: 600; margin: 1.25em 0 0.5em; line-height: 1.3; }
 	p { margin: 0.75em 0; }
 	a { color: #3b82f6; text-decoration: underline; }

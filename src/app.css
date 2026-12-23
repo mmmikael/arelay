@@ -208,3 +208,17 @@ h6 {
 		@apply text-foreground;
 	}
 }
+
+/* Loading and locked states that usually last a moment: appear only if they linger. */
+.show-late {
+	animation: show-late 0.3s step-end both;
+}
+
+@keyframes show-late {
+	from {
+		visibility: hidden;
+	}
+	to {
+		visibility: visible;
+	}
+}
