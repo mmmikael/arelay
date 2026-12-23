@@ -163,6 +163,19 @@ describe('replies', () => {
 		expect(relay.requests.map(({ body }) => 'encrypted_reply_key' in body)).toEqual([false, true]);
 	});
 
+	it('sends a keyed hash of a thread name, never the name', async () => {
+		const relay = await fakeRelay();
+		await clientFor(relay).createSession({ title: 't', thread: 'nightly-audit' });
+		await clientFor(relay).createSession({ title: 't', thread: 'nightly-audit', problem: true });
+		await clientFor(relay).createSession({ title: 't', thread: 'other' });
+		const [first, second, other] = relay.requests.map(({ body }) => body.thread_key);
+		expect(first).toMatch(/^[\w-]{43}$/);
+		expect(second).toBe(first);
+		expect(other).not.toBe(first);
+		expect(relay.requests[1]!.body.attention).toBe('problem');
+		expect(JSON.stringify(relay.requests)).not.toContain('nightly');
+	});
+
 	it('never reads silence as approval', () => {
 		const base = { sessionId: 's', type: 'question' as const, reply: null, error: null };
 		expect(describeResponse({ ...base, status: 'expired', final: true })).toContain(

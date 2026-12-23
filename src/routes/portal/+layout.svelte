@@ -21,7 +21,8 @@
 	import { turnOffPush } from '$lib/push';
 	import { forgetKeyOnSignOut } from '$lib/stay-unlocked';
 	import { resetSessionPrefetch } from '$lib/session-prefetch';
-	import { onMount, untrack } from 'svelte';
+	import { BRIEF_CONTEXT_KEY, type BriefContext } from '$lib/portal-context';
+	import { onMount, setContext, untrack } from 'svelte';
 	import type { LayoutData } from './$types';
 
 	const POLL_MS = 5000;
@@ -42,7 +43,10 @@
 	const activeSessionId = $derived($page.params.sessionId ?? null);
 	const isAccountPage = $derived($page.url.pathname === '/portal/account');
 	const isSetupPage = $derived($page.url.pathname === '/portal/setup');
-	const showMobileDetail = $derived(Boolean(activeSessionId) || isAccountPage || isSetupPage);
+	const isBriefPage = $derived($page.url.pathname === '/portal/brief');
+	const showMobileDetail = $derived(
+		Boolean(activeSessionId) || isAccountPage || isSetupPage || isBriefPage
+	);
 	const navigatingToSessionId = $derived.by(() => {
 		const pathname = $navigating?.to?.url.pathname;
 		if (!pathname?.startsWith('/portal/')) return null;
@@ -109,6 +113,14 @@
 		return metas;
 	});
 
+	let briefIds = $state.raw<string[]>([]);
+	setContext<BriefContext>(BRIEF_CONTEXT_KEY, {
+		get metas() {
+			return sidebarMetas;
+		},
+		setBriefIds: (ids) => (briefIds = ids)
+	});
+
 	$effect(() => {
 		const privateKey = $e2eePrivateKey;
 		if (!privateKey) {
@@ -117,7 +129,7 @@
 			loadExcerpts = newExcerptLoader();
 			return;
 		}
-		const visible = new Set(visibleSessionIds);
+		const visible = new Set([...visibleSessionIds, ...briefIds]);
 		loadExcerpts(
 			sessionsNeedingExcerpt
 				.filter((session) => visible.has(session.id))

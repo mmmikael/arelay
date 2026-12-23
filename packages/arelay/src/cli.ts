@@ -10,7 +10,7 @@ import { PACKAGE_VERSION } from './version.js';
 const USAGE = `arelay — deliver encrypted files from agents to an Agent Relay inbox
 
 Usage:
-  arelay send <file...> [--title <title>] [--summary <text>] [--session <id>] [--problem]
+  arelay send <file...> [--title <title>] [--summary <text>] [--session <id>] [--problem] [--thread <name>]
   arelay ask <question> [--context <text>] [--option <answer>]... [--file <path>]... [--expires <minutes>] [--wait <minutes>]
   arelay wait <session> [--for <minutes>]
   arelay check
@@ -27,6 +27,7 @@ Options:
   --title <title>     Session title (defaults to the filenames)
   --summary <text>    Session summary shown under the title
   --session <id>      Add files to an existing session instead of creating one
+  --thread <name>     Name of a recurring job; the inbox shows its newest delivery first
   --problem           Something broke or will break without the human: notifies them
   --context <text>    What the human needs to know to answer
   --option <answer>   A suggested answer (up to four)
@@ -90,6 +91,7 @@ async function commandSend(args: string[]): Promise<void> {
 			summary: { type: 'string' },
 			session: { type: 'string' },
 			problem: { type: 'boolean' },
+			thread: { type: 'string' },
 			'content-type': { type: 'string' },
 			url: { type: 'string' },
 			token: { type: 'string' }
@@ -120,7 +122,8 @@ async function commandSend(args: string[]): Promise<void> {
 		summary: values.summary,
 		sessionId: values.session,
 		files,
-		problem: values.problem
+		problem: values.problem,
+		thread: values.thread
 	});
 
 	console.log(

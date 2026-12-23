@@ -65,6 +65,7 @@ Or in JSON MCP config:
 Tools:
 
 - **`deliver_to_inbox`** — deliver files (by path or inline content) into a new or existing session.
+  `thread` folds the deliveries of a recurring job into one row, and `attention: "problem"` notifies the human.
 - **`ask_human`**: ask a question, with up to four suggested answers, files and an expiry.
 - **`get_response`**: read the answer to a question, or the decision and note on an email or payment. It can wait up to 50 seconds.
 - **`list_inbox_sessions`** — list session ids, timestamps, and read state (titles are E2EE and unreadable by agents).

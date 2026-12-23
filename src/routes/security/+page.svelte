@@ -99,7 +99,8 @@
 				<p>
 					Metadata is not encrypted, because the service needs it to operate: your email address and
 					display name, passkey public keys, agent token names and hashes, when a delivery arrived,
-					how large it is, which agent token sent it, whether the agent marked it as a problem,
+					how large it is, which agent token sent it, whether the agent marked it as a problem, a
+					keyed hash that tells which deliveries come from the same recurring job (not its name),
 					whether you have read it, whether an approval is pending, approved, rejected, sent, or
 					failed, your storage total, IP addresses in request logs, and error logs. If a
 					law-enforcement request compels us to produce data, this is what we can produce:

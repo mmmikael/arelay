@@ -32,6 +32,7 @@ export type InboxSession = {
 	/** An email, payment or question that waits for the user, or an unopened problem. */
 	needs_you?: boolean;
 	agent_token_id?: string | null;
+	thread_key?: string | null;
 	/** Null for deliveries from before agents were recorded. */
 	agent_name?: string | null;
 };
@@ -150,6 +151,7 @@ export async function listSessions(ownerUserId: string): Promise<InboxSession[]>
 			s.attention,
 			${needsYouCondition(db)} AS needs_you,
 			s.agent_token_id,
+			s.thread_key,
 			t.name AS agent_name,
 			(SELECT COUNT(*)::int FROM inbox_artifacts a WHERE a.session_id = s.id) AS artifact_count
 		FROM inbox_sessions s
@@ -978,6 +980,15 @@ export async function listAgentApiTokensForUser(userId: string): Promise<AgentAp
 		FROM agent_api_tokens
 		WHERE user_id = ${userId} AND revoked_at IS NULL
 		ORDER BY created_at DESC
+	`;
+}
+
+export async function markSessionsRead(userId: string, ids: string[]): Promise<void> {
+	await ensureSchema();
+	await getDb()`
+		UPDATE inbox_sessions
+		SET read_at = NOW()
+		WHERE owner_user_id = ${userId} AND id = ANY(${ids}::uuid[]) AND read_at IS NULL
 	`;
 }
 

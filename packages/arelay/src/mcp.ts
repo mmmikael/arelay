@@ -192,6 +192,13 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					.optional()
 					.describe('Existing session id to add files to instead of creating a new session.'),
 				files: z.array(fileInput).min(1).describe('Files to deliver.'),
+				thread: z
+					.string()
+					.optional()
+					.describe(
+						'Name of a job that delivers regularly, such as "nightly-audit". Use the same name every time: the ' +
+							'inbox then shows only the newest delivery and folds the earlier ones. New sessions only.'
+					),
 				attention: z
 					.enum(['info', 'problem'])
 					.optional()
@@ -219,7 +226,8 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					sessionId: args.session_id,
 					files,
 					allowReply: args.allow_reply,
-					problem: args.attention === 'problem'
+					problem: args.attention === 'problem',
+					thread: args.thread
 				});
 				return textResult({
 					session_id: result.sessionId,
