@@ -304,7 +304,7 @@
 			{ kind: 'text', text: formatRelativeSessionDate(session.updated_at) }
 		];
 		const fileCount = session.artifact_count ?? 0;
-		if (fileCount > 0) {
+		if (fileCount > 1) {
 			parts.push({ kind: 'text', text: formatFileCount(fileCount) });
 		}
 		if (emailDraft) {
@@ -1047,9 +1047,14 @@
 											>{agentName}</span
 										>
 									{/if}
-									{#if summary}
+									{#if meta.summaryPending}
+										<span class="mt-0.5 block h-10 space-y-2 pt-1.5" aria-hidden="true">
+											<span class="block h-2.5 rounded bg-slate-100 dark:bg-slate-800"></span>
+											<span class="block h-2.5 w-2/3 rounded bg-slate-100 dark:bg-slate-800"></span>
+										</span>
+									{:else if summary}
 										<span
-											class="mt-0.5 block truncate text-[13px] leading-5 text-slate-600 dark:text-slate-300"
+											class="mt-0.5 line-clamp-2 break-words text-[13px] leading-5 text-slate-600 dark:text-slate-300"
 											>{summary}</span
 										>
 									{/if}

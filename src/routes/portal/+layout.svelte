@@ -7,6 +7,8 @@
 	import PortalE2eeShell from '$lib/components/portal/PortalE2eeShell.svelte';
 	import PortalInboxSidebar from '$lib/components/portal/PortalInboxSidebar.svelte';
 	import PortalShellHeader from '$lib/components/portal/PortalShellHeader.svelte';
+	import { createExcerptLoader, isPlaceholderSummary } from '$lib/portal/delivery-excerpt';
+	import type { SidebarDecryptedMeta } from '$lib/portal/sidebar-types';
 	import { INBOX_POLL_INVALIDATIONS } from '$lib/portal/inbox-poll-invalidations';
 	import {
 		loadSidebarSessionTitles,
@@ -57,6 +59,48 @@
 		return [...ids];
 	});
 
+	// Sessions without a real summary show the opening of their document instead.
+	let excerpts = $state.raw<Record<string, string | null>>({});
+	const loadExcerpts = createExcerptLoader((key, excerpt) => {
+		excerpts = { ...excerpts, [key]: excerpt };
+	});
+	const excerptKey = (session: LayoutData['sessions'][number]) =>
+		`${session.id}|${new Date(session.updated_at).getTime()}`;
+	const sessionsNeedingExcerpt = $derived(
+		data.sessions.filter(
+			(session) =>
+				decryptedSessions[session.id] &&
+				isPlaceholderSummary(decryptedSessions[session.id].summary) &&
+				!data.emailDraftSummaries[session.id] &&
+				!data.spendRequestSummaries[session.id] &&
+				(session.artifact_count ?? 0) > 0
+		)
+	);
+	const sidebarMetas = $derived.by(() => {
+		const metas: Record<string, SidebarDecryptedMeta> = { ...decryptedSessions };
+		for (const session of sessionsNeedingExcerpt) {
+			const excerpt = excerpts[excerptKey(session)];
+			metas[session.id] = {
+				...metas[session.id],
+				summary: excerpt ?? null,
+				summaryPending: excerpt === undefined
+			};
+		}
+		return metas;
+	});
+
+	$effect(() => {
+		const privateKey = $e2eePrivateKey;
+		if (!privateKey) return;
+		const visible = new Set(visibleSessionIds);
+		loadExcerpts(
+			sessionsNeedingExcerpt
+				.filter((session) => visible.has(session.id))
+				.map((session) => ({ sessionId: session.id, key: excerptKey(session) })),
+			privateKey
+		);
+	});
+
 	async function logout() {
 		try {
 			await fetch('/api/logout', { method: 'POST' });
@@ -93,10 +137,18 @@
 		}
 	}
 
-	afterNavigate(({ from, to }) => {
+	function isReload(): boolean {
+		const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+		return entry?.type === 'reload';
+	}
+
+	afterNavigate(({ from, type }) => {
 		pendingSessionId = null;
-		const id = to?.params?.sessionId;
+		// SvelteKit leaves `to.params` empty on the first page load, so read the page instead.
+		const id = activeSessionId;
 		if (id && id !== from?.params?.sessionId && detailPane) detailPane.scrollTop = 0;
+		// Reloading is not opening: it must not undo "Mark as unread".
+		if (type === 'enter' && isReload()) return;
 		if (id && sidebarSessions.find((session) => session.id === id)?.is_read === false) {
 			void markSessionRead(id);
 		}
@@ -274,7 +326,7 @@
 				emailDraftSummaries={data.emailDraftSummaries}
 				cloudflareEmailConfigured={data.cloudflareEmail.configured}
 				spendRequestSummaries={data.spendRequestSummaries}
-				{decryptedSessions}
+				decryptedSessions={sidebarMetas}
 				{activeSessionId}
 				{navigatingToSessionId}
 				{showMobileDetail}
