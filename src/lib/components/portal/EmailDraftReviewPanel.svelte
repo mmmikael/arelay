@@ -33,7 +33,6 @@
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Send from '@lucide/svelte/icons/send';
-	import X from '@lucide/svelte/icons/x';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import type { DecryptedEmailDraftFields } from '$lib/email-draft-decrypt';
 	import type { EmailDraftRecord } from '$plugins/email-review-relay/server';
@@ -93,8 +92,6 @@
 	let editableFromName = $state('');
 	let editableSubject = $state('');
 	let editableHtml = $state('');
-	let showCc = $state(false);
-	let showBcc = $state(false);
 	let editing = $state(false);
 	let bodyView = $state<'visual' | 'code'>('visual');
 	// What the message frame was loaded with. Typing in the frame changes only
@@ -152,8 +149,6 @@
 		frameHtml = bundle.html;
 		// The frame may hold typed text even when its source is the same.
 		frameVersion = untrack(() => frameVersion) + 1;
-		showCc = bundle.cc.length > 0;
-		showBcc = bundle.bcc.length > 0;
 	}
 
 	function stopFrameEdit() {
@@ -199,8 +194,6 @@
 			editableFromName = '';
 			editableSubject = '';
 			editableHtml = '';
-			showCc = false;
-			showBcc = false;
 			frameHtml = '';
 			editing = false;
 			bodyView = 'visual';
@@ -266,18 +259,6 @@
 
 	function handleDraftInput() {
 		discardedEdits = null;
-		scheduleReviewSave();
-	}
-
-	function removeCc() {
-		editableCc = '';
-		showCc = false;
-		scheduleReviewSave();
-	}
-
-	function removeBcc() {
-		editableBcc = '';
-		showBcc = false;
 		scheduleReviewSave();
 	}
 
@@ -524,20 +505,6 @@
 	<label for={id} class="w-14 shrink-0 text-sm text-slate-500 dark:text-slate-400">{text}</label>
 {/snippet}
 
-{#snippet clearButton(label: string, onclick: () => void)}
-	<Button
-		variant="ghost"
-		size="icon"
-		class="h-8 w-8 shrink-0"
-		disabled={emailActionBusy}
-		title={label}
-		aria-label={label}
-		{onclick}
-	>
-		<X class="h-4 w-4" />
-	</Button>
-{/snippet}
-
 {#if !activeEmailDraft}
 	<div class="show-late flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
 		{#if $e2eePrivateKey}
@@ -620,55 +587,31 @@
 							disabled={emailActionBusy}
 							class={FIELD_CLASS}
 						/>
-						{#if !showCc}
-							<Button
-								variant="ghost"
-								size="sm"
-								disabled={emailActionBusy}
-								aria-label="Add Cc"
-								onclick={() => (showCc = true)}>Cc</Button
-							>
-						{/if}
-						{#if !showBcc}
-							<Button
-								variant="ghost"
-								size="sm"
-								disabled={emailActionBusy}
-								aria-label="Add Bcc"
-								onclick={() => (showBcc = true)}>Bcc</Button
-							>
-						{/if}
 					</div>
-					{#if showCc}
-						<div class="flex items-center gap-2">
-							{@render fieldLabel('draft-cc', 'Cc')}
-							<input
-								id="draft-cc"
-								type="text"
-								bind:value={editableCc}
-								oninput={handleDraftInput}
-								disabled={emailActionBusy}
-								placeholder="Separate addresses with commas"
-								class={FIELD_CLASS}
-							/>
-							{@render clearButton('Remove Cc', removeCc)}
-						</div>
-					{/if}
-					{#if showBcc}
-						<div class="flex items-center gap-2">
-							{@render fieldLabel('draft-bcc', 'Bcc')}
-							<input
-								id="draft-bcc"
-								type="text"
-								bind:value={editableBcc}
-								oninput={handleDraftInput}
-								disabled={emailActionBusy}
-								placeholder="Separate addresses with commas"
-								class={FIELD_CLASS}
-							/>
-							{@render clearButton('Remove Bcc', removeBcc)}
-						</div>
-					{/if}
+					<div class="flex items-center gap-2">
+						{@render fieldLabel('draft-cc', 'Cc')}
+						<input
+							id="draft-cc"
+							type="text"
+							bind:value={editableCc}
+							oninput={handleDraftInput}
+							disabled={emailActionBusy}
+							placeholder="Separate with commas"
+							class={FIELD_CLASS}
+						/>
+					</div>
+					<div class="flex items-center gap-2">
+						{@render fieldLabel('draft-bcc', 'Bcc')}
+						<input
+							id="draft-bcc"
+							type="text"
+							bind:value={editableBcc}
+							oninput={handleDraftInput}
+							disabled={emailActionBusy}
+							placeholder="Separate with commas"
+							class={FIELD_CLASS}
+						/>
+					</div>
 					<div class="flex items-center gap-2">
 						{@render fieldLabel('draft-subject', 'Subject')}
 						<input
