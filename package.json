@@ -44,6 +44,7 @@
 		"@tailwindcss/vite": "^4.1.13",
 		"@types/node": "^22.14.1",
 		"@types/nodemailer": "^8.0.0",
+		"@types/web-push": "^3.6.4",
 		"bits-ui": "0.22.0",
 		"clsx": "^2.1.1",
 		"drizzle-kit": "^0.31.10",
@@ -78,6 +79,7 @@
 		"marked": "^15.0.12",
 		"nodemailer": "^8.0.10",
 		"pino": "^10.3.1",
-		"postgres": "^3.4.7"
+		"postgres": "^3.4.7",
+		"web-push": "^4.0.0"
 	}
 }

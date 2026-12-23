@@ -6,17 +6,27 @@ vi.mock('$env/dynamic/private', () => ({
 	env: {
 		DATABASE_URL: process.env.TEST_DB_URL,
 		SESSION_SECRET: 'test-secret',
-		NOTIFICATIONS_ENABLED: 'true'
+		NOTIFICATIONS_ENABLED: 'true',
+		ORIGIN: 'https://relay.test',
+		VAPID_PUBLIC_KEY: 'public',
+		VAPID_PRIVATE_KEY: 'private'
 	}
 }));
 const send = vi.hoisted(() => vi.fn());
 vi.mock('$lib/server/mailer', () => ({ sendSystemEmail: send }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('web-push', async (original) => ({
+	...(await original<typeof import('web-push')>()),
+	sendNotification: push
+}));
 
+import { WebPushError } from 'web-push';
 import { env } from '$env/dynamic/private';
 import { createEmailDraft } from '$plugins/email-review-relay/db';
 import { getDb } from '../db-connection';
 import { createTestUser, envelope, TEST_DB_URL } from '../test-db';
 import { getNotificationPreferences, saveNotificationPreferences, turnOffEmails } from './db';
+import { savePushSubscription } from './push';
 import { runNotificationTick } from './worker';
 
 const ORIGIN = 'https://relay.test';
@@ -50,6 +60,7 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 		email = `${randomUUID()}@example.test`;
 		userId = await createTestUser(email);
 		send.mockReset().mockResolvedValue({ channel: 'console' });
+		push.mockReset().mockResolvedValue({});
 		env.NOTIFICATIONS_ALLOWLIST = '';
 		env.NOTIFICATIONS_ENABLED = 'true';
 	});
@@ -188,5 +199,62 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 			timeZone: 'Asia/Hong_Kong'
 		});
 		await turnOffEmails(randomUUID(), 'daily');
+	});
+
+	const subscribe = (name: string) =>
+		savePushSubscription(userId, {
+			endpoint: `https://web.push.apple.com/${name}`,
+			p256dh: 'key',
+			auth: 'auth'
+		});
+	const devices = async () =>
+		(await getDb()`SELECT endpoint FROM push_subscriptions WHERE user_id = ${userId}`).length;
+
+	it('pushes to every device, also with emails off, and says only how many', async () => {
+		await turnOffEmails(userId, 'approvals');
+		await subscribe('a');
+		await subscribe('b');
+		await submitDraft();
+		await makeDue();
+		await runNotificationTick(ORIGIN);
+		expect(mine()).toHaveLength(0);
+		expect(push.mock.calls.map(([, payload]) => payload)).toEqual(
+			Array(2).fill('{"message":"1 item from your agents needs you."}')
+		);
+		expect((await rows())[0].sent_at).toBeInstanceOf(Date);
+	});
+
+	it('forgets a device that is gone and still sends the email', async () => {
+		await subscribe('gone');
+		push.mockRejectedValue(new WebPushError('gone', 410, {}, '', ''));
+		await submitDraft();
+		await makeDue();
+		await runNotificationTick(ORIGIN);
+		expect(await devices()).toBe(0);
+		expect(mine()).toHaveLength(1);
+	});
+
+	it('does not push again when only the email is retried', async () => {
+		await subscribe('a');
+		send.mockRejectedValueOnce(new Error('provider down'));
+		await submitDraft();
+		await makeDue();
+		await runNotificationTick(ORIGIN);
+		await makeDue();
+		await runNotificationTick(ORIGIN);
+		expect(push).toHaveBeenCalledTimes(1);
+		expect(mine()).toHaveLength(2);
+	});
+
+	it('keeps the ten newest devices, and moves a shared browser to its new account', async () => {
+		for (let i = 0; i < 12; i += 1) await subscribe(`d${i}`);
+		expect(await devices()).toBe(10);
+		const other = await createTestUser();
+		await savePushSubscription(other, {
+			endpoint: 'https://web.push.apple.com/d11',
+			p256dh: 'key',
+			auth: 'auth'
+		});
+		expect(await devices()).toBe(9);
 	});
 });

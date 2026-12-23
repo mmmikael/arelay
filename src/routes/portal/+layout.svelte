@@ -18,6 +18,7 @@
 		loadSidebarSessionTitles,
 		type SidebarSessionMeta
 	} from '$lib/portal/inbox-sidebar-titles';
+	import { turnOffPush } from '$lib/push';
 	import { forgetKeyOnSignOut } from '$lib/stay-unlocked';
 	import { resetSessionPrefetch } from '$lib/session-prefetch';
 	import { onMount, untrack } from 'svelte';
@@ -127,6 +128,8 @@
 
 	async function logout() {
 		try {
+			// While still signed in: this device should not show the next person's notifications.
+			await turnOffPush().catch(() => undefined);
 			await fetch('/api/logout', { method: 'POST' });
 		} finally {
 			await forgetKeyOnSignOut();

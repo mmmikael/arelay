@@ -12,6 +12,17 @@ export function notificationOrigin(): string | null {
 	return origin ? origin.replace(/\/$/, '') : null;
 }
 
+export type PushConfig = { publicKey: string; privateKey: string; subject: string };
+
+/** Push needs its own key pair: `npx web-push generate-vapid-keys`. */
+export function pushConfig(): PushConfig | null {
+	if (!areNotificationsEnabled()) return null;
+	const publicKey = env.VAPID_PUBLIC_KEY?.trim();
+	const privateKey = env.VAPID_PRIVATE_KEY?.trim();
+	const subject = env.VAPID_SUBJECT?.trim() || notificationOrigin();
+	return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
+}
+
 /** For a gradual rollout: when set, only these accounts are notified. */
 export function isNotificationRecipientAllowed(email: string): boolean {
 	const allowed = (env.NOTIFICATIONS_ALLOWLIST ?? '')
