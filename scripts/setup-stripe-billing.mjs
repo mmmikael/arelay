@@ -32,7 +32,9 @@ const WEBHOOK_EVENTS = [
 	'customer.subscription.updated',
 	'customer.subscription.deleted',
 	// A fully refunded one-time payment revokes the founding license.
-	'charge.refunded'
+	'charge.refunded',
+	// Delayed payment methods: the plan is granted when the money arrives.
+	'checkout.session.async_payment_succeeded'
 ];
 
 const secretKey = process.env.STRIPE_SECRET_KEY?.trim();

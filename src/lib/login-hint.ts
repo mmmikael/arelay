@@ -1,20 +1,6 @@
+// No longer written; still cleared for browsers that stored it.
 const LAST_LOGIN_EMAIL_KEY = 'agentRelay:lastLoginEmail';
 const LAST_LOGIN_CREDENTIAL_ID_KEY = 'agentRelay:lastLoginCredentialId';
-
-export function saveLastLoginEmail(email: string): void {
-	try {
-		localStorage.setItem(LAST_LOGIN_EMAIL_KEY, email.trim().toLowerCase());
-	} catch {}
-}
-
-export function readLastLoginEmail(): string | null {
-	try {
-		const email = localStorage.getItem(LAST_LOGIN_EMAIL_KEY)?.trim().toLowerCase();
-		return email || null;
-	} catch {
-		return null;
-	}
-}
 
 export function saveLastLoginCredentialId(credentialId: string): void {
 	try {

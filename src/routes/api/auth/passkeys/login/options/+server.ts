@@ -1,24 +1,17 @@
 import { json } from '@sveltejs/kit';
 import { generateAuthenticationOptions } from '@simplewebauthn/server';
 import type { RequestHandler } from './$types';
-import {
-	getE2eeConfig,
-	getUserByEmail,
-	getWebAuthnCredential,
-	listPasskeysForUser
-} from '$lib/server/db';
+import { getE2eeConfig, getWebAuthnCredential, listPasskeysForUser } from '$lib/server/db';
 import { parsePasskeyEncryptedPrivateKey } from '$lib/server/e2ee-passkey-config';
 import { challengeExpiresAt, getWebAuthnSettings, setLoginChallenge } from '$lib/server/webauthn';
 import { DETERMINISTIC_PRF_SALT_B64URL } from '$lib/e2ee-passkey-salt';
 
 type LoginOptionsBody = {
-	email?: string;
 	loginCredentialId?: string;
 };
 
 export const POST: RequestHandler = async ({ cookies, request, url }) => {
 	const body = (await request.json().catch(() => ({}))) as LoginOptionsBody;
-	const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
 	const loginCredentialId =
 		typeof body.loginCredentialId === 'string' ? body.loginCredentialId.trim() : '';
 
@@ -32,13 +25,11 @@ export const POST: RequestHandler = async ({ cookies, request, url }) => {
 		| undefined;
 	let legacyPrfSalt: string | null = null;
 
+	// Never look accounts up by email here: the response would reveal who has one.
+	// A credential ID is unguessable, and without one the browser offers its own passkeys.
 	if (loginCredentialId) {
 		const credential = await getWebAuthnCredential(loginCredentialId);
 		userId = credential?.user_id ?? null;
-	}
-	if (email) {
-		const user = await getUserByEmail(email);
-		userId ??= user?.id ?? null;
 	}
 
 	if (userId) {

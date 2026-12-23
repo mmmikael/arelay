@@ -18,15 +18,17 @@ import {
 	generateVerificationCode,
 	hashVerificationCode,
 	normalizeEmail,
-	sendVerificationEmail
+	sendExistingAccountEmail,
+	sendVerificationEmail,
+	type EmailDeliveryResult
 } from '$lib/server/email-verification';
 import { getRequestClientIp } from '$lib/server/request-client-ip';
 
-function verificationStartedResponse() {
+function verificationStartedResponse(channel: EmailDeliveryResult['channel']) {
 	return {
 		ok: true as const,
 		expiresInSeconds: Math.floor(EMAIL_VERIFICATION_MAX_AGE_MS / 1000),
-		delivery: 'email' as const
+		delivery: channel === 'console' ? ('console' as const) : ('email' as const)
 	};
 }
 
@@ -73,39 +75,27 @@ export const POST: RequestHandler = async ({ locals, request, url, getClientAddr
 		);
 	}
 
+	// Existing accounts follow the same path as new ones, including sending an email, so
+	// neither the response nor its timing reveals who has an account.
 	const existingUser = await getUserByEmail(email);
-	if (existingUser) {
-		const credentials = await listCredentialsForUser(existingUser.id);
-		if (credentials.length > 0) {
-			await createEmailVerificationChallenge({
-				email,
-				displayName: null,
-				codeHash: unguessableCodeHash(email),
-				expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_MAX_AGE_MS)
-			});
-			return json(verificationStartedResponse());
-		}
-	}
+	const hasAccount = existingUser
+		? (await listCredentialsForUser(existingUser.id)).length > 0
+		: false;
 
 	const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
 	const code = generateVerificationCode();
 	const challenge = await createEmailVerificationChallenge({
 		email,
-		displayName: displayName || null,
-		codeHash: hashVerificationCode(email, code),
+		displayName: hasAccount ? null : displayName || null,
+		codeHash: hasAccount ? unguessableCodeHash(email) : hashVerificationCode(email, code),
 		expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_MAX_AGE_MS)
 	});
 
 	try {
-		const delivery = await sendVerificationEmail({
-			to: email,
-			code,
-			origin: url.origin
-		});
-		return json({
-			...verificationStartedResponse(),
-			delivery: delivery.channel
-		});
+		const { channel } = hasAccount
+			? await sendExistingAccountEmail({ to: email, origin: url.origin })
+			: await sendVerificationEmail({ to: email, code, origin: url.origin });
+		return json(verificationStartedResponse(channel));
 	} catch (err) {
 		await deleteEmailVerificationChallenge(challenge.id);
 		return routeLogAndJsonError(locals, 500, 'Could not send verification email.', err);

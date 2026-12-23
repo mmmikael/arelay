@@ -21,7 +21,8 @@ vi.mock('$lib/server/email-verification', () => ({
 	normalizeEmail: vi.fn((email: unknown) =>
 		typeof email === 'string' && email.includes('@') ? email.trim().toLowerCase() : null
 	),
-	sendVerificationEmail: vi.fn(async () => ({ channel: 'email' as const }))
+	sendExistingAccountEmail: vi.fn(),
+	sendVerificationEmail: vi.fn()
 }));
 
 import {
@@ -30,7 +31,7 @@ import {
 	getUserByEmail,
 	listCredentialsForUser
 } from '$lib/server/db';
-import { sendVerificationEmail } from '$lib/server/email-verification';
+import { sendExistingAccountEmail, sendVerificationEmail } from '$lib/server/email-verification';
 
 function locals() {
 	return {
@@ -49,22 +50,16 @@ describe('POST /api/auth/email-verification/start', () => {
 		vi.mocked(getUserByEmail).mockReset();
 		vi.mocked(listCredentialsForUser).mockReset();
 		vi.mocked(createEmailVerificationChallenge).mockReset();
-		vi.mocked(sendVerificationEmail).mockReset();
-		vi.mocked(getRecentEmailVerificationCreatedAt).mockResolvedValue(null);
-	});
-
-	it('returns generic success and records cooldown for existing passkey accounts without sending email', async () => {
-		vi.mocked(getUserByEmail).mockResolvedValue({ id: 'user-1' } as Awaited<
-			ReturnType<typeof getUserByEmail>
-		>);
-		vi.mocked(listCredentialsForUser).mockResolvedValue([{ id: 'cred-1' }] as Awaited<
-			ReturnType<typeof listCredentialsForUser>
-		>);
+		vi.mocked(sendVerificationEmail).mockReset().mockResolvedValue({ channel: 'cloudflare' });
+		vi.mocked(sendExistingAccountEmail).mockReset().mockResolvedValue({ channel: 'cloudflare' });
 		vi.mocked(createEmailVerificationChallenge).mockResolvedValue({ id: 'challenge-1' } as Awaited<
 			ReturnType<typeof createEmailVerificationChallenge>
 		>);
+		vi.mocked(getRecentEmailVerificationCreatedAt).mockResolvedValue(null);
+	});
 
-		const response = await postEmailVerificationStart({
+	const start = () =>
+		postEmailVerificationStart({
 			locals: locals(),
 			request: new Request('http://localhost/api/auth/email-verification/start', {
 				method: 'POST',
@@ -75,9 +70,38 @@ describe('POST /api/auth/email-verification/start', () => {
 			getClientAddress: () => '127.0.0.1'
 		} as Parameters<typeof postEmailVerificationStart>[0]);
 
-		expect(response.status).toBe(200);
-		expect(await response.json()).toMatchObject({ ok: true, delivery: 'email' });
-		expect(createEmailVerificationChallenge).toHaveBeenCalled();
-		expect(sendVerificationEmail).not.toHaveBeenCalled();
+	function withExistingAccount() {
+		vi.mocked(getUserByEmail).mockResolvedValue({ id: 'user-1' } as Awaited<
+			ReturnType<typeof getUserByEmail>
+		>);
+		vi.mocked(listCredentialsForUser).mockResolvedValue([{ id: 'cred-1' }] as Awaited<
+			ReturnType<typeof listCredentialsForUser>
+		>);
+	}
+
+	it('answers identically whether or not the address has an account', async () => {
+		vi.mocked(getUserByEmail).mockResolvedValue(null);
+		const fresh = await start();
+		expect(sendVerificationEmail).toHaveBeenCalledTimes(1);
+		expect(sendExistingAccountEmail).not.toHaveBeenCalled();
+
+		withExistingAccount();
+		const existing = await start();
+		expect(sendVerificationEmail).toHaveBeenCalledTimes(1);
+		expect(sendExistingAccountEmail).toHaveBeenCalledTimes(1);
+
+		expect(existing.status).toBe(fresh.status);
+		expect(await existing.json()).toEqual(await fresh.json());
+	});
+
+	it('fails the same way for both when email cannot be sent', async () => {
+		vi.mocked(sendVerificationEmail).mockRejectedValue(new Error('down'));
+		vi.mocked(sendExistingAccountEmail).mockRejectedValue(new Error('down'));
+		vi.mocked(getUserByEmail).mockResolvedValue(null);
+		const fresh = await start();
+		withExistingAccount();
+		const existing = await start();
+		expect(fresh.status).toBe(500);
+		expect(existing.status).toBe(500);
 	});
 });

@@ -177,6 +177,16 @@ export const rateLimitBuckets = pgTable(
 	(table) => [index('idx_rate_limit_buckets_window_start').on(table.windowStart)]
 );
 
+/** Signed-out sessions. Cookies are self-contained, so signing out has to be recorded until they expire. */
+export const revokedSessions = pgTable(
+	'revoked_sessions',
+	{
+		sessionHash: text('session_hash').primaryKey(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+	},
+	(table) => [index('idx_revoked_sessions_expires_at').on(table.expiresAt)]
+);
+
 export const webauthnCredentials = pgTable(
 	'webauthn_credentials',
 	{

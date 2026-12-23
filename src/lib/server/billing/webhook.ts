@@ -107,7 +107,15 @@ export function planUpdateFromEvent(event: StripeEvent): BillingEventAction | nu
 	const object = event.data?.object;
 	if (!object) return null;
 
-	if (type === 'checkout.session.completed') {
+	if (
+		type === 'checkout.session.completed' ||
+		type === 'checkout.session.async_payment_succeeded'
+	) {
+		// Delayed payment methods complete checkout before the money arrives; the plan is
+		// granted by async_payment_succeeded, or by the subscription becoming active.
+		const paymentStatus = asString(object.payment_status);
+		if (paymentStatus !== 'paid' && paymentStatus !== 'no_payment_required') return null;
+
 		const userId = metadataValue(object, 'arelay_user_id') ?? asString(object.client_reference_id);
 		const stripeCustomerId = asString(object.customer);
 		const mode = asString(object.mode);

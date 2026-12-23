@@ -15,12 +15,7 @@
 	import { persistMigratedPasskeyPrivateKey } from '$lib/e2ee-config-client';
 	import { e2eePrivateKey } from '$lib/e2ee-store';
 	import { readE2eePasskeyHint, saveE2eePasskeyHint } from '$lib/e2ee-passkey-hint';
-	import {
-		readLastLoginCredentialId,
-		readLastLoginEmail,
-		saveLastLoginCredentialId,
-		saveLastLoginEmail
-	} from '$lib/login-hint';
+	import { readLastLoginCredentialId, saveLastLoginCredentialId } from '$lib/login-hint';
 	import { PASSKEY_STORAGE_HINT, shouldShowPasskeyStorageHint } from '$lib/passkey-hints';
 	import {
 		getPrfOutputsFromAuthResponse,
@@ -213,14 +208,12 @@
 		passkeyError = '';
 		try {
 			const hint = readE2eePasskeyHint();
-			const lastEmail = readLastLoginEmail();
 			const lastCredentialId = readLastLoginCredentialId();
 
 			const optionsRes = await fetch('/api/auth/passkeys/login/options', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
-					email: lastEmail ?? undefined,
 					loginCredentialId: lastCredentialId ?? hint?.credentialId ?? undefined
 				})
 			});
@@ -243,9 +236,6 @@
 			const verifyJson = (await verifyRes.json()) as LoginVerifyResponse;
 			if (!verifyRes.ok) throw new Error(verifyJson.error || 'Passkey login failed');
 
-			if (verifyJson.user?.email) {
-				saveLastLoginEmail(verifyJson.user.email);
-			}
 			saveLastLoginCredentialId(response.id);
 
 			await tryUnlockFromLoginPasskey(response, verifyJson);
@@ -329,7 +319,6 @@
 			});
 			const verifyJson = await verifyRes.json();
 			if (!verifyRes.ok) throw new Error(verifyJson.error || 'Could not create account');
-			saveLastLoginEmail(signupEmail);
 			await goto('/portal', { replaceState: true });
 		} catch (err) {
 			passkeyError = err instanceof Error ? err.message : 'Account setup failed';

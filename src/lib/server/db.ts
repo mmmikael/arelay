@@ -770,6 +770,46 @@ export async function getUser(id: string): Promise<User | null> {
 	return rows[0] ?? null;
 }
 
+/** The signed-in user, or null once the session was signed out or its passkey removed. */
+export async function getSessionUser(session: {
+	userId: string;
+	credentialId: string;
+	sessionHash: string;
+}): Promise<User | null> {
+	await ensureSchema();
+	const db = getDb();
+	const rows = await db<User[]>`
+		SELECT
+			u.id,
+			u.email,
+			u.display_name,
+			u.terms_version,
+			u.privacy_version,
+			u.legal_accepted_at,
+			u.created_at,
+			u.updated_at
+		FROM users u
+		JOIN webauthn_credentials c ON c.user_id = u.id AND c.id = ${session.credentialId}
+		WHERE u.id = ${session.userId}
+			AND NOT EXISTS (
+				SELECT 1 FROM revoked_sessions r WHERE r.session_hash = ${session.sessionHash}
+			)
+		LIMIT 1
+	`;
+	return rows[0] ?? null;
+}
+
+export async function revokeSession(sessionHash: string, expiresAt: Date): Promise<void> {
+	await ensureSchema();
+	const db = getDb();
+	await db`DELETE FROM revoked_sessions WHERE expires_at < NOW()`;
+	await db`
+		INSERT INTO revoked_sessions (session_hash, expires_at)
+		VALUES (${sessionHash}, ${expiresAt})
+		ON CONFLICT (session_hash) DO NOTHING
+	`;
+}
+
 export async function getUserByEmail(email: string): Promise<User | null> {
 	await ensureSchema();
 	const db = getDb();
@@ -1220,6 +1260,39 @@ export async function createWebAuthnCredential(input: {
 			last_used_at
 	`;
 	return rows[0];
+}
+
+/**
+ * Remove a passkey, which also ends the sessions it started. The user row is locked so
+ * two concurrent removals cannot leave an account without a passkey.
+ */
+export async function deleteWebAuthnCredential(
+	id: string,
+	userId: string
+): Promise<'deleted' | 'not_found' | 'last_passkey'> {
+	await ensureSchema();
+	const db = getDb();
+	return db.begin(async (tx) => {
+		await tx`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+		const credentials = await tx<{ id: string }[]>`
+			SELECT id FROM webauthn_credentials WHERE user_id = ${userId}
+		`;
+		if (!credentials.some((credential) => credential.id === id)) return 'not_found';
+		if (credentials.length === 1) return 'last_passkey';
+
+		await tx`DELETE FROM webauthn_credentials WHERE id = ${id} AND user_id = ${userId}`;
+		// The key copy only this passkey could open. The recovery key copy stays.
+		await tx`
+			UPDATE e2ee_config
+			SET passkey_credential_id = NULL, passkey_encrypted_private_key = NULL, updated_at = NOW()
+			WHERE user_id = ${userId}
+				AND (
+					passkey_credential_id = ${id}
+					OR passkey_encrypted_private_key->>'credentialId' = ${id}
+				)
+		`;
+		return 'deleted';
+	});
 }
 
 export async function updateWebAuthnCredentialCounter(id: string, counter: number): Promise<void> {

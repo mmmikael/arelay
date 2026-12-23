@@ -207,6 +207,11 @@
 					</li>
 				</ul>
 				<p>
+					If a device is lost or stolen, sign in with another passkey and remove the lost one under
+					<strong>Account → Passkeys</strong>. That also signs the device out. Signing out ends that
+					session on our server, not only in your browser.
+				</p>
+				<p>
 					While you still have access, go to <strong>Account → Passkeys → Add passkey</strong>.
 					Verify an existing passkey, then save the backup with a different password manager or
 					security key. Keep your recovery key somewhere safe that you can reach if you lose your

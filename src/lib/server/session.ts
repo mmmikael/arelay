@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { env } from '$env/dynamic/private';
 
 const COOKIE_NAME = 'agent_relay_session';
@@ -16,6 +16,17 @@ export type VerifiedSession = {
 	authenticated: boolean;
 	userId: string | null;
 	credentialId: string | null;
+	/** Identifies this session in revoked_sessions. */
+	sessionHash: string | null;
+	expiresAt: Date | null;
+};
+
+const UNAUTHENTICATED: VerifiedSession = {
+	authenticated: false,
+	userId: null,
+	credentialId: null,
+	sessionHash: null,
+	expiresAt: null
 };
 
 function getSessionSecret(): string | undefined {
@@ -71,16 +82,25 @@ export function createSession(userId: string, credentialId: string): { cookieVal
 
 export function verifySession(cookieValue: string | undefined): VerifiedSession {
 	if (!cookieValue?.startsWith(`${SESSION_FORMAT}.`)) {
-		return { authenticated: false, userId: null, credentialId: null };
+		return UNAUTHENTICATED;
 	}
 	const payload = verifySignedValue<SessionPayload>(cookieValue.slice(`${SESSION_FORMAT}.`.length));
 	if (!payload?.userId || !payload.credentialId || typeof payload.createdAt !== 'number') {
-		return { authenticated: false, userId: null, credentialId: null };
+		return UNAUTHENTICATED;
 	}
 	if (Date.now() - payload.createdAt > MAX_AGE * 1000) {
-		return { authenticated: false, userId: null, credentialId: null };
+		return UNAUTHENTICATED;
 	}
-	return { authenticated: true, userId: payload.userId, credentialId: payload.credentialId };
+	return {
+		authenticated: true,
+		userId: payload.userId,
+		credentialId: payload.credentialId,
+		// From the signed contents, not the raw cookie, which can be padded and still verify.
+		sessionHash: createHash('sha256')
+			.update(JSON.stringify([payload.userId, payload.createdAt, payload.nonce]))
+			.digest('hex'),
+		expiresAt: new Date(payload.createdAt + MAX_AGE * 1000)
+	};
 }
 
 export function getSessionCookieName(): string {
