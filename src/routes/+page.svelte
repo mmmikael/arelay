@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { browser } from '$app/environment';
+	import { forgetKeyIfSignedOut } from '$lib/stay-unlocked';
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import {
@@ -113,6 +115,8 @@
 		}
 	];
 	let deliveryIndex = $state(0);
+
+	const staleKeyForgotten = browser ? forgetKeyIfSignedOut() : Promise.resolve();
 
 	onMount(() => {
 		if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -238,6 +242,7 @@
 
 			saveLastLoginCredentialId(response.id);
 
+			await staleKeyForgotten;
 			await tryUnlockFromLoginPasskey(response, verifyJson);
 			await goto('/portal', { replaceState: true });
 		} catch (err) {

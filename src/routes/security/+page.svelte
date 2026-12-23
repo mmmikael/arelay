@@ -83,6 +83,15 @@
 					leaves its process; the server rejects plaintext submissions. Decryption happens in your
 					browser after you unlock with your passkey.
 				</p>
+				<p>
+					Your browser then stays unlocked for 12 hours by default, so a refresh does not ask again.
+					The key is kept in this browser's storage in a form that web pages can use but not export,
+					and is never sent to us. It is deleted when you lock, sign out, or open the site after the
+					time or your session has ended. Someone with access to your unlocked device or its files
+					could use it. Choose a shorter time, or none, under <strong
+						>Account → Stay unlocked</strong
+					>, and lock at any time with the lock icon.
+				</p>
 			</section>
 
 			<section>
