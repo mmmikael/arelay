@@ -3,7 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { z } from 'zod';
-import { ArelayClient, type DeliverFile } from './client.js';
+import { ArelayClient, type DeliverFile, type HumanResponse } from './client.js';
 import { PACKAGE_VERSION } from './version.js';
 
 const fileInput = z
@@ -117,12 +117,62 @@ function errorResult(err: unknown) {
 	};
 }
 
+const MAX_WAIT_SECONDS = 50;
+
+const replacesInput = z
+	.string()
+	.optional()
+	.describe('session_id of the rejected request that this one corrects.');
+
+/** Explains a response, so the agent knows what to do next. */
+export function describeResponse(response: HumanResponse): string {
+	const { status, type } = response;
+	if (response.replyUnreadable) {
+		return (
+			'The human replied, but this machine does not have the key for that request, so the reply ' +
+			'cannot be read here. Ask them directly.'
+		);
+	}
+	if (status === 'pending') {
+		return 'No response yet. Continue with other work and call get_response again later.';
+	}
+	if (status === 'expired') {
+		return 'The question expired without an answer. Do not treat this as approval.';
+	}
+	if (status === 'rejected') {
+		return response.reply?.text
+			? 'Rejected, with a note. If the note asks for changes, submit a corrected version with replaces set to this session_id.'
+			: 'Rejected without a note. Do not submit it again unless the human asks for it.';
+	}
+	if (status === 'failed') {
+		return 'Approved, but it failed. The human can try again in the portal.';
+	}
+	if (status === 'approved') return 'Approved and being carried out. Not confirmed yet.';
+	if (status === 'answered') return 'The human answered.';
+	return type === 'email_draft' ? 'Approved and sent.' : 'Approved and paid.';
+}
+
+function responseResult(response: HumanResponse) {
+	return {
+		session_id: response.sessionId,
+		type: response.type,
+		status: response.status,
+		final: response.final,
+		choice: response.reply?.choice,
+		text: response.reply?.text,
+		error: response.error ?? undefined,
+		note: describeResponse(response)
+	};
+}
+
 export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promise<void> {
 	const server = new McpServer({ name: 'arelay', version: PACKAGE_VERSION });
 
 	// Token problems should surface as tool errors with a fix hint, not crash
 	// the server at startup (the host shows startup failures poorly).
-	const getClient = (): ArelayClient => ArelayClient.fromEnv(env);
+	// One client, so reply keys stay in memory when the disk is read-only.
+	let client: ArelayClient | null = null;
+	const getClient = (): ArelayClient => (client ??= ArelayClient.fromEnv(env));
 
 	server.registerTool(
 		'deliver_to_inbox',
@@ -141,7 +191,13 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					.string()
 					.optional()
 					.describe('Existing session id to add files to instead of creating a new session.'),
-				files: z.array(fileInput).min(1).describe('Files to deliver.')
+				files: z.array(fileInput).min(1).describe('Files to deliver.'),
+				allow_reply: z
+					.boolean()
+					.optional()
+					.describe(
+						'Show a reply box. Set it only when you will read the reply with get_response. New sessions only.'
+					)
 			}
 		},
 		async (args) => {
@@ -152,7 +208,8 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					title: args.title,
 					summary: args.summary,
 					sessionId: args.session_id,
-					files
+					files,
+					allowReply: args.allow_reply
 				});
 				return textResult({
 					session_id: result.sessionId,
@@ -160,6 +217,88 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					delivered: result.artifacts.map((artifact) => artifact.filename),
 					note: 'Share the portal_url with the human; they unlock it with their passkey.'
 				});
+			} catch (err) {
+				return errorResult(err);
+			}
+		}
+	);
+
+	server.registerTool(
+		'ask_human',
+		{
+			title: 'Ask the human a question',
+			description:
+				'Ask the human a question in their Agent Relay inbox when you cannot continue without a decision ' +
+				'that is theirs to make. They get a notification and can answer from a phone. Returns at once: read ' +
+				'the answer with get_response. Ask one thing at a time, and do not ask what you can find out yourself.',
+			inputSchema: {
+				question: z.string().min(1).describe('One clear question.'),
+				context: z
+					.string()
+					.optional()
+					.describe('What they need to know to answer, assuming they have not followed your work.'),
+				options: z
+					.array(z.string().min(1).max(200))
+					.max(4)
+					.optional()
+					.describe('Up to four suggested answers. They can also write their own.'),
+				expires_in_minutes: z
+					.number()
+					.int()
+					.min(2)
+					.max(43_200)
+					.optional()
+					.describe('Close the question after this time. No answer is never approval.'),
+				files: z.array(fileInput).optional().describe('Files they need to see to answer.')
+			}
+		},
+		async (args) => {
+			try {
+				const files = await Promise.all((args.files ?? []).map(resolveFile));
+				const result = await getClient().askQuestion({
+					question: args.question,
+					context: args.context,
+					options: args.options,
+					expiresInMinutes: args.expires_in_minutes,
+					files
+				});
+				return textResult({
+					session_id: result.sessionId,
+					portal_url: result.portalUrl,
+					status: 'pending',
+					note: 'Call get_response with this session_id to read the answer.'
+				});
+			} catch (err) {
+				return errorResult(err);
+			}
+		}
+	);
+
+	server.registerTool(
+		'get_response',
+		{
+			title: 'Read the human response',
+			description:
+				'Read what the human decided or answered on a question, email draft, spend request, or a delivery ' +
+				'sent with allow_reply. Waits up to wait_seconds, then returns status "pending" so you can carry on ' +
+				'and check again. A rejection can include a note on what to change.',
+			inputSchema: {
+				session_id: z.string().describe('The session_id returned when you submitted it.'),
+				wait_seconds: z
+					.number()
+					.int()
+					.min(0)
+					.max(MAX_WAIT_SECONDS)
+					.optional()
+					.describe('How long to wait for a response. Default 0, at most 50.')
+			}
+		},
+		async (args) => {
+			try {
+				const response = await getClient().waitForResponse(args.session_id, {
+					timeoutMs: (args.wait_seconds ?? 0) * 1000
+				});
+				return textResult(responseResult(response));
 			} catch (err) {
 				return errorResult(err);
 			}
@@ -213,6 +352,7 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 				subject: z.string().describe('Email subject.'),
 				html: z.string().describe('HTML body of the email.'),
 				text: z.string().optional().describe('Plain-text body.'),
+				replaces: replacesInput,
 				idempotency_key: z
 					.string()
 					.optional()
@@ -242,14 +382,15 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					html,
 					text: args.text,
 					sessionSummary: `To: ${args.to}`,
-					idempotencyKey: args.idempotency_key
+					idempotencyKey: args.idempotency_key,
+					replaces: args.replaces
 				});
 				return textResult({
 					session_id: result.sessionId,
 					portal_url: result.portalUrl,
 					draft_id: result.draft.id,
 					status: result.draft.status,
-					note: 'The email is NOT sent yet — the human must approve it in the portal.'
+					note: 'The email is NOT sent yet: the human must approve it. Read their decision with get_response.'
 				});
 			} catch (err) {
 				return errorResult(err);
@@ -277,6 +418,7 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					.describe('Amount in the smallest currency unit (cents for USD). $49.00 = 4900.'),
 				currency: z.string().describe('Three-letter ISO currency code, e.g. "usd".'),
 				description: z.string().describe('Why this spend is needed — shown to the human reviewer.'),
+				replaces: replacesInput,
 				idempotency_key: z
 					.string()
 					.optional()
@@ -292,14 +434,15 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					currency: args.currency,
 					description: args.description,
 					sessionSummary: `${args.payee} — ${formatted}`,
-					idempotencyKey: args.idempotency_key
+					idempotencyKey: args.idempotency_key,
+					replaces: args.replaces
 				});
 				return textResult({
 					session_id: result.sessionId,
 					portal_url: result.portalUrl,
 					request_id: result.request.id,
 					status: result.request.status,
-					note: 'NOT charged yet — the human must approve it in the portal before any money moves.'
+					note: 'NOT charged yet: the human must approve it before any money moves. Read their decision with get_response.'
 				});
 			} catch (err) {
 				return errorResult(err);
