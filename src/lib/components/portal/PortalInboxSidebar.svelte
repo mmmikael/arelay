@@ -1,6 +1,8 @@
 <script lang="ts">
-	import BulkEmailApproval from './BulkEmailApproval.svelte';
-	import { approvableDraftIds } from '$lib/bulk-email-approval';
+	import BulkApproval from './BulkApproval.svelte';
+	import RuleMatches from './RuleMatches.svelte';
+	import { approvableIds } from '$lib/bulk-approval';
+	import type { JsonObject } from '$lib/server/db';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/stores';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
@@ -39,7 +41,7 @@
 	import Server from '@lucide/svelte/icons/server';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import { getContext, onMount } from 'svelte';
+	import { getContext, onMount, type ComponentProps } from 'svelte';
 
 	const VISIBLE_SESSION_ROOT_MARGIN = '80px 0px';
 	const INITIAL_VISIBLE_SESSION_HINT = 8;
@@ -66,6 +68,7 @@
 		attention?: string;
 		needs_you?: boolean;
 		thread_key?: string | null;
+		agent_token_id?: string | null;
 	};
 
 	type EmailDraftSummary = {
@@ -99,6 +102,9 @@
 		sessions,
 		emailDraftSummaries,
 		cloudflareEmailConfigured = false,
+		stripeConfigured = false,
+		encryptedRules = null,
+		foldJobs = true,
 		spendRequestSummaries = {},
 		decryptedSessions,
 		activeSessionId,
@@ -109,6 +115,9 @@
 	}: {
 		sessions: SessionRow[];
 		cloudflareEmailConfigured?: boolean;
+		stripeConfigured?: boolean;
+		encryptedRules?: JsonObject | null;
+		foldJobs?: boolean;
 		emailDraftSummaries: Record<string, EmailDraftSummary | undefined>;
 		spendRequestSummaries?: Record<string, SpendRequestSummary | undefined>;
 		decryptedSessions: Record<string, SidebarDecryptedMeta>;
@@ -173,7 +182,7 @@
 			filter: activeFilter,
 			activeSessionId,
 			expanded: expandedJobs,
-			fold: !selectionMode
+			fold: foldJobs && !selectionMode
 		})
 	);
 	const orderedSessions = $derived(arrangement.rows);
@@ -473,16 +482,38 @@
 		}
 	}
 
-	const draftIds = $derived(approvableDraftIds(selectedIds, emailDraftSummaries));
-	let batch = $state<{ targets: { id: string; title: string }[]; skipped: number } | null>(null);
+	const draftIds = $derived(
+		cloudflareEmailConfigured ? approvableIds(selectedIds, emailDraftSummaries) : []
+	);
+	const paymentIds = $derived(
+		stripeConfigured ? approvableIds(selectedIds, spendRequestSummaries) : []
+	);
+	const approvableCount = $derived(draftIds.length + paymentIds.length);
+	/** Selected, but the account has no way to send or pay yet. */
+	const needsSetup = $derived(
+		(!cloudflareEmailConfigured && approvableIds(selectedIds, emailDraftSummaries).length > 0) ||
+			(!stripeConfigured && approvableIds(selectedIds, spendRequestSummaries).length > 0)
+	);
+	let batch = $state<Pick<ComponentProps<typeof BulkApproval>, 'targets' | 'skipped'> | null>(null);
 
 	async function reviewSelected() {
-		if (batch || !cloudflareEmailConfigured || !draftIds.length) return;
+		if (batch || !approvableCount) return;
 		if (!$e2eePrivateKey && !(await ensureE2eeUnlocked())) return;
-		if (!$e2eeConfig.publicKeyJwk || !draftIds.length) return;
+		if (!$e2eeConfig.publicKeyJwk || !approvableCount) return;
 		batch = {
-			targets: draftIds.map((id) => ({ id, title: decryptedSessions[id]?.title ?? 'Email draft' })),
-			skipped: selectedIds.size - draftIds.length
+			targets: [
+				...draftIds.map((id) => ({
+					id,
+					kind: 'email' as const,
+					title: decryptedSessions[id]?.title ?? 'Email draft'
+				})),
+				...paymentIds.map((id) => ({
+					id,
+					kind: 'spend' as const,
+					title: decryptedSessions[id]?.title ?? 'Payment'
+				}))
+			],
+			skipped: selectedIds.size - approvableCount
 		};
 	}
 
@@ -991,23 +1022,22 @@
 					</button>
 				</div>
 			</div>
-			{#if draftIds.length}
+			{#if approvableCount}
 				<button
 					type="button"
 					onclick={reviewSelected}
-					disabled={!cloudflareEmailConfigured ||
-						(!$e2eeConfig.publicKeyJwk && Boolean($e2eePrivateKey))}
+					disabled={!$e2eeConfig.publicKeyJwk && Boolean($e2eePrivateKey)}
 					class="mt-2 w-full rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
 				>
-					Review and approve {draftIds.length}
-					{draftIds.length === 1 ? 'draft' : 'drafts'}
+					Review and approve {approvableCount}
 				</button>
-				{#if !cloudflareEmailConfigured}
-					<p class="mt-1 text-xs text-slate-500">
-						Configure Cloudflare Email in <a class="underline" href="/portal/account">Account</a> to send
-						drafts.
-					</p>
-				{/if}
+			{/if}
+			{#if needsSetup}
+				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+					Add your sending or payment credentials in <a class="underline" href="/portal/account"
+						>Account</a
+					> to approve the rest.
+				</p>
 			{/if}
 		{/if}
 	</div>
@@ -1021,6 +1051,15 @@
 				</p>
 			</div>
 		{:else}
+			{#if sectioned && !selectionMode}
+				<RuleMatches
+					{sessions}
+					{encryptedRules}
+					emailSummaries={cloudflareEmailConfigured ? emailDraftSummaries : {}}
+					spendSummaries={stripeConfigured ? spendRequestSummaries : {}}
+					titles={decryptedSessions}
+				/>
+			{/if}
 			{#if sectioned}
 				<div class="flex items-center gap-2 px-1 pb-2">
 					{#if needsCount}
@@ -1361,5 +1400,5 @@
 </AlertDialog.Root>
 
 {#if batch}
-	<BulkEmailApproval targets={batch.targets} skipped={batch.skipped} onclose={finishBatch} />
+	<BulkApproval targets={batch.targets} skipped={batch.skipped} onclose={finishBatch} />
 {/if}

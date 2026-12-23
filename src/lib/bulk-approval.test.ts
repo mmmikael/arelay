@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decryptString, encryptString } from './e2ee';
-import {
-	approvableDraftIds,
-	prepareEmail,
-	processDrafts,
-	sendPreparedEmail
-} from './bulk-email-approval';
+import { approvableIds, prepareEmail, processItems, sendPreparedEmail } from './bulk-approval';
 import { flushDraftEdits, queueDraftSave, registerDraftEditor } from './email-draft-save-queue';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -14,7 +9,7 @@ describe('bulk email approval', () => {
 	it('selects only pending and failed drafts in a mixed inbox', () => {
 		const selected = new Set(['files', 'a', 'b', 'c', 'd', 'e']);
 		expect(
-			approvableDraftIds(selected, {
+			approvableIds(selected, {
 				a: { status: 'pending' },
 				b: { status: 'sent' },
 				c: { status: 'failed' },
@@ -132,7 +127,7 @@ describe('bulk email approval', () => {
 	it('isolates failures and never repeats a send', async () => {
 		const attempted: string[] = [];
 		const errors = vi.fn();
-		await processDrafts(
+		await processItems(
 			['a', 'b', 'c', 'd'],
 			async (id) => {
 				attempted.push(id);
@@ -147,7 +142,7 @@ describe('bulk email approval', () => {
 	it('stops loading new drafts when review is cancelled', async () => {
 		const controller = new AbortController();
 		const work = vi.fn(async () => controller.abort());
-		await processDrafts(['a', 'b', 'c', 'd'], work, vi.fn(), controller.signal);
+		await processItems(['a', 'b', 'c', 'd'], work, vi.fn(), controller.signal);
 		expect(work).toHaveBeenCalledTimes(1);
 	});
 });

@@ -46,6 +46,7 @@ export async function ensureSchema(): Promise<void> {
 			revoked_sessions_table: string | null;
 			billing_accounts_table: string | null;
 			notification_outbox_table: string | null;
+			approval_settings_table: string | null;
 		}>
 	>`
 		SELECT
@@ -55,7 +56,8 @@ export async function ensureSchema(): Promise<void> {
 			to_regclass('public.rate_limit_buckets')::text AS rate_limit_buckets_table,
 			to_regclass('public.revoked_sessions')::text AS revoked_sessions_table,
 			to_regclass('public.billing_accounts')::text AS billing_accounts_table,
-			to_regclass('public.notification_outbox')::text AS notification_outbox_table
+			to_regclass('public.notification_outbox')::text AS notification_outbox_table,
+			to_regclass('public.approval_settings')::text AS approval_settings_table
 	`;
 	if (!row?.users_table) {
 		throw new Error('Database migrations have not been applied. Run npm run db:migrate.');

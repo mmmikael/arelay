@@ -62,6 +62,17 @@ export function planLimits(plan: string | null | undefined): PlanLimits {
 	return isPlanId(plan) ? PLAN_LIMITS[plan] : PLAN_LIMITS.free;
 }
 
+/**
+ * Rules, the daily brief, recurring job groups and history export. Servers without billing,
+ * which includes every self-hosted one, have them all.
+ */
+export function hasProFeatures(billing: {
+	enabled: boolean;
+	plan: string | null | undefined;
+}): boolean {
+	return !billing.enabled || isPaidPlan(billing.plan);
+}
+
 export function isPaidPlan(plan: string | null | undefined): boolean {
 	return plan === 'pro' || plan === 'founding';
 }

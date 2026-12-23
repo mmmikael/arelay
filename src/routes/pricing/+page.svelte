@@ -73,7 +73,7 @@
 		'Every team capability below, included in your seat as it ships'
 	];
 	const PRO_ROADMAP = [
-		'Approval rules: auto-approve under a limit to known payees, always ask above it',
+		'Approval rules: group what matches your limits and approve it in one step',
 		'Notification channels for time-sensitive approvals (Slack, Telegram, push)',
 		'Audit export of your own approval history',
 		'Add a second member and org keys turn on: shared inboxes, multiple approvers, roles, an org-wide audit log, SSO'

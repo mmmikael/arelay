@@ -18,6 +18,7 @@
 		loadSidebarSessionTitles,
 		type SidebarSessionMeta
 	} from '$lib/portal/inbox-sidebar-titles';
+	import { hasProFeatures } from '$lib/billing/plans';
 	import { turnOffPush } from '$lib/push';
 	import { forgetKeyOnSignOut } from '$lib/stay-unlocked';
 	import { resetSessionPrefetch } from '$lib/session-prefetch';
@@ -43,6 +44,7 @@
 	const activeSessionId = $derived($page.params.sessionId ?? null);
 	const isAccountPage = $derived($page.url.pathname === '/portal/account');
 	const isSetupPage = $derived($page.url.pathname === '/portal/setup');
+	const proFeatures = $derived(hasProFeatures(data.billing));
 	const isBriefPage = $derived($page.url.pathname === '/portal/brief');
 	const showMobileDetail = $derived(
 		Boolean(activeSessionId) || isAccountPage || isSetupPage || isBriefPage
@@ -364,6 +366,9 @@
 				sessions={sidebarSessions}
 				emailDraftSummaries={data.emailDraftSummaries}
 				cloudflareEmailConfigured={data.cloudflareEmail.configured}
+				stripeConfigured={data.stripeCredentials.configured}
+				encryptedRules={proFeatures ? data.approvals.encryptedRules : null}
+				foldJobs={proFeatures}
 				spendRequestSummaries={data.spendRequestSummaries}
 				decryptedSessions={sidebarMetas}
 				{activeSessionId}

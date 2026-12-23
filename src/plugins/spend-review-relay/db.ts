@@ -332,3 +332,34 @@ export async function getSessionDeliveryType(
 	`;
 	return rows[0]?.delivery_type ?? null;
 }
+
+export type SpendForApproval = Pick<
+	SpendRequestRecord,
+	| 'session_id'
+	| 'status'
+	| 'encrypted_payee'
+	| 'encrypted_amount'
+	| 'encrypted_currency'
+	| 'encrypted_description'
+	| 'encrypted_receipt'
+> & { agent_token_id: string | null };
+
+export async function listSpendForApproval(
+	ownerUserId: string
+): Promise<{ open: SpendForApproval[]; recent: SpendForApproval[] }> {
+	const rows = await getDb()<SpendForApproval[]>`
+		SELECT
+			r.session_id, r.status, r.encrypted_payee, r.encrypted_amount, r.encrypted_currency,
+			r.encrypted_description, r.encrypted_receipt, s.agent_token_id
+		FROM spend_requests r
+		INNER JOIN inbox_sessions s ON s.id = r.session_id
+		WHERE r.owner_user_id = ${ownerUserId}
+			AND (
+				(r.status IN ('pending', 'failed') AND s.archived_at IS NULL)
+				OR (r.status IN ('approved', 'paid') AND r.reviewed_at > NOW() - INTERVAL '1 day')
+			)
+		ORDER BY r.created_at
+	`;
+	const isOpen = ({ status }: SpendForApproval) => status === 'pending' || status === 'failed';
+	return { open: rows.filter(isOpen), recent: rows.filter((row) => !isOpen(row)) };
+}
