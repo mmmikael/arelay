@@ -53,7 +53,7 @@
 	],
 	"dependencies": {
 		"@arelay/core": "^0.1.0",
-		"@modelcontextprotocol/sdk": "^1.12.0",
+		"@modelcontextprotocol/sdk": "^1.32.0",
 		"zod": "^3.25.0"
 	},
 	"devDependencies": {
