@@ -77,7 +77,7 @@
 		"drizzle-orm": "^0.45.2",
 		"fflate": "^0.8.2",
 		"marked": "^15.0.12",
-		"nodemailer": "^8.0.10",
+		"nodemailer": "^10.1.4",
 		"pino": "^10.3.1",
 		"postgres": "^3.4.7",
 		"web-push": "^4.0.0"
