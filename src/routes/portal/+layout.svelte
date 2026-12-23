@@ -93,10 +93,18 @@
 		}
 	}
 
-	afterNavigate(({ from, to }) => {
+	function isReload(): boolean {
+		const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+		return entry?.type === 'reload';
+	}
+
+	afterNavigate(({ from, type }) => {
 		pendingSessionId = null;
-		const id = to?.params?.sessionId;
+		// SvelteKit leaves `to.params` empty on the first page load, so read the page instead.
+		const id = activeSessionId;
 		if (id && id !== from?.params?.sessionId && detailPane) detailPane.scrollTop = 0;
+		// Reloading is not opening: it must not undo "Mark as unread".
+		if (type === 'enter' && isReload()) return;
 		if (id && sidebarSessions.find((session) => session.id === id)?.is_read === false) {
 			void markSessionRead(id);
 		}
