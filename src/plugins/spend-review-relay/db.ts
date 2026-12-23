@@ -335,6 +335,7 @@ export async function getSessionDeliveryType(
 
 export type SpendForApproval = Pick<
 	SpendRequestRecord,
+	| 'id'
 	| 'session_id'
 	| 'status'
 	| 'encrypted_payee'
@@ -349,7 +350,7 @@ export async function listSpendForApproval(
 ): Promise<{ open: SpendForApproval[]; recent: SpendForApproval[] }> {
 	const rows = await getDb()<SpendForApproval[]>`
 		SELECT
-			r.session_id, r.status, r.encrypted_payee, r.encrypted_amount, r.encrypted_currency,
+			r.id, r.session_id, r.status, r.encrypted_payee, r.encrypted_amount, r.encrypted_currency,
 			r.encrypted_description, r.encrypted_receipt, s.agent_token_id
 		FROM spend_requests r
 		INNER JOIN inbox_sessions s ON s.id = r.session_id

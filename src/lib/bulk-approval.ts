@@ -1,7 +1,9 @@
+import { describeEmail, describeSpend, type ApprovalProof } from '$lib/approval-proof';
 import type { EmailAction, SpendAction } from '$lib/approval-rules';
 import { decryptString, encryptString, type EncryptedEnvelope } from '$lib/e2ee';
 import { decryptEmailDraftFields, emailDraftDisplayFields } from '$lib/email-draft-decrypt';
 import {
+	buildApproveFields,
 	buildApproveRequestInit,
 	buildSentEmailBundle,
 	plainTextForSend
@@ -70,14 +72,19 @@ export async function prepareEmail(
 	};
 }
 
-export async function sendPreparedEmail(email: PreparedEmail, publicKeyJwk: JsonWebKey) {
+export async function sendPreparedEmail(
+	email: PreparedEmail,
+	publicKeyJwk: JsonWebKey,
+	approval?: ApprovalProof
+) {
 	const init = await buildApproveRequestInit({
 		sentBundle: buildSentEmailBundle(email.bundle, email.bundle.html),
 		plainText: email.text,
 		reviewVersion: email.reviewVersion,
 		encryptionVersion: 'e2ee-v1',
 		publicKeyJwk,
-		encryptString
+		encryptString,
+		approval
 	});
 	const unknown = 'Delivery unconfirmed. Check the session before retrying.';
 	const res = await fetch(`/api/sessions/${email.id}/email/approve`, init).catch(() => {
@@ -90,6 +97,7 @@ export async function sendPreparedEmail(email: PreparedEmail, publicKeyJwk: Json
 export type PreparedSpend = {
 	kind: 'spend';
 	id: string;
+	requestId: string;
 	agentTokenId: string | null;
 	retry: boolean;
 	payee: string;
@@ -113,6 +121,7 @@ async function decryptSpend(row: SpendForApproval, key: CryptoKey): Promise<Prep
 	const base = {
 		kind: 'spend' as const,
 		id: row.session_id,
+		requestId: row.id,
 		agentTokenId: row.agent_token_id,
 		retry: row.status === 'failed'
 	};
@@ -163,19 +172,39 @@ export function assertPayable(item: PreparedSpend | undefined): PreparedSpend {
 	return item;
 }
 
-export async function sendPreparedSpend(item: PreparedSpend, publicKeyJwk: JsonWebKey) {
-	const fields = {
-		payee: item.payee,
-		amount_minor: item.amountMinor,
-		currency: item.currency,
-		description: item.description
-	};
+const spendFields = (item: PreparedSpend) => ({
+	payee: item.payee,
+	amount_minor: item.amountMinor,
+	currency: item.currency,
+	description: item.description
+});
+
+/** The text a passkey signs for this item. */
+export async function describeItem(item: PreparedItem): Promise<string> {
+	if (item.kind === 'spend') {
+		return describeSpend({ sessionId: item.id, version: item.requestId }, spendFields(item));
+	}
+	return describeEmail(
+		{ sessionId: item.id, version: item.reviewVersion },
+		buildApproveFields({
+			sentBundle: buildSentEmailBundle(item.bundle, item.bundle.html),
+			plainText: item.text
+		})
+	);
+}
+
+export async function sendPreparedSpend(
+	item: PreparedSpend,
+	publicKeyJwk: JsonWebKey,
+	approval: ApprovalProof
+) {
+	const fields = spendFields(item);
 	const encrypted_receipt = await encryptString(JSON.stringify(fields), publicKeyJwk);
 	const unknown = 'Payment unconfirmed. Check the session before retrying.';
 	const res = await fetch(`/api/sessions/${item.id}/spend/approve`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ ...fields, encrypted_receipt })
+		body: JSON.stringify({ ...fields, encrypted_receipt, approval })
 	}).catch(() => {
 		throw new Error(unknown);
 	});

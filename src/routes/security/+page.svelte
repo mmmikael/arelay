@@ -141,6 +141,15 @@
 						about a pending item is readable to us before you approve it.
 					</li>
 					<li>
+						<strong>Your passkey can sign it.</strong> Payments always ask for your passkey, and emails
+						do if you turn that on. The passkey signs a hash of every recipient, the sender, subject,
+						body and attachments, or of the payee, amount, currency and description. The server recomputes
+						that hash from what it is about to send, and accepts each signature once. This stops someone
+						who stole your sign-in session, and any change between your approval and the send. It does
+						not protect against a compromised browser, which could show you one thing and sign another,
+						or against someone who controls the server and the sending credentials stored on it.
+					</li>
+					<li>
 						<strong>It is proportionate.</strong> Email is not end-to-end encrypted at the destination.
 						The moment you approve a send, the message exists permanently in clear at the recipient's
 						provider; the server holding it for the length of one request does not change your real exposure.

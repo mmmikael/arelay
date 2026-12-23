@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { describeEmail, type ApprovalProof } from '$lib/approval-proof';
+	import { signApprovals } from '$lib/sign-approvals';
 	import { beforeNavigate, invalidate } from '$app/navigation';
-	import { navigating } from '$app/stores';
+	import { navigating, page } from '$app/stores';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { registerDraftEditor, queueDraftSave } from '$lib/email-draft-save-queue';
 	import { encryptString } from '$lib/e2ee';
@@ -15,6 +17,7 @@
 		type EmailDraftBundle
 	} from '$lib/email-draft-bundle';
 	import {
+		buildApproveFields,
 		buildApproveRequestInit,
 		buildEditableBundle,
 		buildSentEmailBundle,
@@ -447,11 +450,34 @@
 
 			if (disposed) return;
 			const sentBundle = buildSentEmailBundle(editableBundle, editableHtml);
+			const plainText = plainTextForSend(activeEmailDraft, editableHtml);
+			const publicKeyJwk = $e2eeConfig.publicKeyJwk;
+			let reviewVersion: string | undefined;
+			let approval: ApprovalProof | undefined;
+			if ($page.data.approvals?.signEmails && publicKeyJwk) {
+				// Saving edits changes the version, so read it just before signing.
+				const review = await fetch(`/api/sessions/${draftSessionId}/email/review`, {
+					cache: 'no-store'
+				});
+				reviewVersion = (await review.json()).reviewVersion;
+				if (!reviewVersion) throw new Error('This draft is no longer available for approval.');
+				[approval] = await signApprovals(
+					[
+						await describeEmail(
+							{ sessionId: draftSessionId, version: reviewVersion },
+							buildApproveFields({ sentBundle, plainText })
+						)
+					],
+					publicKeyJwk
+				);
+			}
 			const init = await buildApproveRequestInit({
 				sentBundle,
-				plainText: plainTextForSend(activeEmailDraft, editableHtml),
+				plainText,
+				reviewVersion,
+				approval,
 				encryptionVersion: emailDraft.encryption_version,
-				publicKeyJwk: $e2eeConfig.publicKeyJwk,
+				publicKeyJwk,
 				encryptString
 			});
 			const res = await fetch(`/api/sessions/${draftSessionId}/email/approve`, init);

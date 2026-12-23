@@ -599,6 +599,11 @@ export async function getAccountStorageUsedBytes(ownerUserId: string): Promise<n
 				FROM email_drafts
 				WHERE owner_user_id = ${ownerUserId}
 			) + (
+				SELECT COALESCE(SUM(pg_column_size(u.encrypted_details)), 0)
+				FROM approval_uses u
+				JOIN approvals p ON p.id = u.approval_id
+				WHERE p.user_id = ${ownerUserId}
+			) + (
 				SELECT COALESCE(SUM(
 					COALESCE(pg_column_size(encrypted_payee), 0) +
 					COALESCE(pg_column_size(encrypted_amount), 0) +

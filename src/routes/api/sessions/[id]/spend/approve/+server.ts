@@ -2,6 +2,8 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { SPEND_REVIEW_RELAY_PLUGIN_ID, requirePlugin } from '$lib/plugins';
 import { getSession } from '$lib/server/db';
+import { describeSpend } from '$lib/approval-proof';
+import { checkSignature } from '$lib/server/approvals/signatures';
 import { routeJsonError } from '$lib/server/api-error';
 import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 import {
@@ -69,6 +71,15 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		currency: approveFields.currency,
 		description: approveFields.description
 	};
+
+	const refused = await checkSignature({
+		userId,
+		sessionId,
+		body,
+		action: describeSpend({ sessionId, version: spendRequest.id }, body as Record<string, unknown>),
+		required: true
+	});
+	if (refused) return routeJsonError(locals, 403, refused);
 
 	const approved = await transitionSpendRequestStatus({
 		requestId: spendRequest.id,

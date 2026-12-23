@@ -2,6 +2,8 @@
 	import { invalidate } from '$app/navigation';
 	import { decryptString, encryptString, type EncryptedEnvelope } from '$lib/e2ee';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
+	import { describeSpend } from '$lib/approval-proof';
+	import { signApprovals } from '$lib/sign-approvals';
 	import { formatSpendAmount, spendRequestStatusLabel } from '$lib/spend-request-status';
 	import RejectDialog from '$lib/components/portal/RejectDialog.svelte';
 	import ReplyNote from '$lib/components/portal/ReplyNote.svelte';
@@ -148,6 +150,7 @@
 		actionError = '';
 		try {
 			const publicKeyJwk = $e2eeConfig.publicKeyJwk;
+			if (!publicKeyJwk) throw new Error('Reload the page and try again.');
 			const fields = {
 				payee: editablePayee.trim(),
 				amount_minor: amountMinor,
@@ -157,17 +160,16 @@
 
 			// Snapshot the approved terms (encrypted) so the receipt survives even if the
 			// agent's original envelopes are later rotated.
-			let encryptedReceipt: EncryptedEnvelope | null = null;
-			if (publicKeyJwk) {
-				encryptedReceipt = await encryptString(JSON.stringify(fields), publicKeyJwk);
-			}
+			const encryptedReceipt = await encryptString(JSON.stringify(fields), publicKeyJwk);
+			const [approval] = await signApprovals(
+				[describeSpend({ sessionId, version: spendRequest.id }, fields)],
+				publicKeyJwk
+			);
 
 			const res = await fetch(`/api/sessions/${sessionId}/spend/approve`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(
-					encryptedReceipt ? { ...fields, encrypted_receipt: encryptedReceipt } : fields
-				)
+				body: JSON.stringify({ ...fields, encrypted_receipt: encryptedReceipt, approval })
 			});
 			const result = await res.json();
 			if (!res.ok) throw new Error(result.error || 'Could not approve spend request');
@@ -359,7 +361,7 @@
 					: 'the amount'}
 				to {editablePayee.trim() || 'the payee'} using your Stripe credentials{stripeTestMode
 					? ' (test mode)'
-					: ''}.
+					: ''}. Your passkey confirms it.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

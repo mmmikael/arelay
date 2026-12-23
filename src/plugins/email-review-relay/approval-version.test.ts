@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../../routes/api/sessions/[id]/email/review/+server';
 import { POST } from '../../routes/api/sessions/[id]/email/approve/+server';
 
-const { draft, send, transition } = vi.hoisted(() => ({
+const { draft, send, settings, transition } = vi.hoisted(() => ({
+	settings: { signEmails: false },
 	draft: { id: 'draft-a', revision: '1797348767.123456', status: 'pending' },
 	send: vi.fn(),
 	transition: vi.fn()
@@ -10,6 +11,7 @@ const { draft, send, transition } = vi.hoisted(() => ({
 
 vi.mock('$lib/plugins', () => ({ EMAIL_REVIEW_RELAY_PLUGIN_ID: 'email', requirePlugin: vi.fn() }));
 vi.mock('$lib/server/db', () => ({ getSession: async () => ({ delivery_type: 'email_draft' }) }));
+vi.mock('$lib/server/approvals/settings', () => ({ getApprovalSettings: async () => settings }));
 vi.mock('$lib/server/api-error', () => ({
 	routeJsonError: (_locals: unknown, status: number, error: string) =>
 		Response.json({ error }, { status })
@@ -73,6 +75,15 @@ describe('approval version checks', () => {
 	it('does not send when an edit races the database update', async () => {
 		transition.mockResolvedValueOnce(null);
 		expect((await approve('draft-a:1797348767.123456')).status).toBe(409);
+		expect(send).not.toHaveBeenCalled();
+	});
+
+	it('sends nothing without a signature when the user asks for one', async () => {
+		settings.signEmails = true;
+		const res = await approve();
+		settings.signEmails = false;
+		expect(res.status).toBe(403);
+		expect(transition).not.toHaveBeenCalled();
 		expect(send).not.toHaveBeenCalled();
 	});
 

@@ -2,6 +2,9 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { EMAIL_REVIEW_RELAY_PLUGIN_ID, requirePlugin } from '$lib/plugins';
 import { getSession } from '$lib/server/db';
+import { describeEmail } from '$lib/approval-proof';
+import { getApprovalSettings } from '$lib/server/approvals/settings';
+import { checkSignature } from '$lib/server/approvals/signatures';
 import { routeJsonError } from '$lib/server/api-error';
 import { encryptedJsonBytes, validateEnvelopeStorage } from '$lib/server/storage-quota';
 import {
@@ -87,6 +90,18 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 		text: approveFields.text,
 		attachments: approveFields.attachments
 	};
+
+	const refused = await checkSignature({
+		userId,
+		sessionId,
+		body,
+		action: await describeEmail(
+			{ sessionId, version: currentVersion },
+			body as Record<string, unknown>
+		),
+		required: (await getApprovalSettings(userId)).signEmails
+	});
+	if (refused) return routeJsonError(locals, 403, refused);
 
 	const approved = await transitionEmailDraftStatus({
 		draftId: draft.id,

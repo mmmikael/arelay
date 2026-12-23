@@ -1,3 +1,4 @@
+import type { ApprovalProof } from '$lib/approval-proof';
 import type { EmailDraftBundle } from '$lib/email-draft-bundle';
 import type { encryptString } from '$lib/e2ee';
 import { extractInlineDataImages, type EmailInlineAttachment } from '$lib/email-inline-images';
@@ -92,33 +93,47 @@ export function plainTextForSend(
 	return draft.html === sentHtml ? draft.text : null;
 }
 
+type SentBundle = EmailDraftBundle & { attachments?: EmailInlineAttachment[] };
+
+/** The readable part of an approve request, which is also what a passkey signs. */
+export function buildApproveFields(input: {
+	sentBundle: SentBundle;
+	plainText?: string | null;
+	reviewVersion?: string;
+}): Record<string, unknown> {
+	const { sentBundle } = input;
+	return {
+		reviewVersion: input.reviewVersion,
+		to: sentBundle.to,
+		cc: sentBundle.cc.length ? sentBundle.cc : undefined,
+		bcc: sentBundle.bcc.length ? sentBundle.bcc : undefined,
+		from: {
+			email: sentBundle.from_email,
+			name: sentBundle.from_name ?? undefined
+		},
+		subject: sentBundle.subject,
+		html: sentBundle.html,
+		text: input.plainText?.trim() ? input.plainText : undefined,
+		attachments: sentBundle.attachments
+	};
+}
+
 export async function buildApproveRequestInit(input: {
-	sentBundle: EmailDraftBundle & { attachments?: EmailInlineAttachment[] };
+	sentBundle: SentBundle;
 	plainText?: string | null;
 	reviewVersion?: string;
 	encryptionVersion: string;
 	publicKeyJwk: RecipientPublicKey | null;
 	encryptString: EncryptStringFn;
+	approval?: ApprovalProof;
 }): Promise<RequestInit> {
 	const init: RequestInit = { method: 'POST' };
 	if (input.encryptionVersion !== 'e2ee-v1') {
 		return init;
 	}
 
-	const payload: Record<string, unknown> = {
-		reviewVersion: input.reviewVersion,
-		to: input.sentBundle.to,
-		cc: input.sentBundle.cc.length ? input.sentBundle.cc : undefined,
-		bcc: input.sentBundle.bcc.length ? input.sentBundle.bcc : undefined,
-		from: {
-			email: input.sentBundle.from_email,
-			name: input.sentBundle.from_name ?? undefined
-		},
-		subject: input.sentBundle.subject,
-		html: input.sentBundle.html,
-		text: input.plainText?.trim() ? input.plainText : undefined,
-		attachments: input.sentBundle.attachments
-	};
+	const payload = buildApproveFields(input);
+	if (input.approval) payload.approval = input.approval;
 	if (input.publicKeyJwk) {
 		payload.encrypted_sent = await input.encryptString(
 			JSON.stringify(input.sentBundle),

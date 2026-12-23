@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
+	import { page } from '$app/stores';
+	import type { ApprovalProof } from '$lib/approval-proof';
+	import { signApprovals } from '$lib/sign-approvals';
 	import { onMount, untrack } from 'svelte';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import {
 		assertPayable,
+		describeItem,
 		loadSpend,
 		prepareEmail,
 		processItems,
@@ -44,6 +48,7 @@
 	let phase = $state<'loading' | 'review' | 'sending' | 'done'>('loading');
 	let expanded = $state<string | null>(null);
 	let refreshError = $state('');
+	let signError = $state('');
 	const controller = new AbortController();
 	const ready = $derived(rows.filter((row) => row.item && !row.sent && !row.error));
 	const sent = $derived(rows.filter((row) => row.sent));
@@ -109,15 +114,32 @@
 	async function approve() {
 		const publicKey = $e2eeConfig.publicKeyJwk;
 		if (phase !== 'review' || !ready.length || !publicKey || !$e2eePrivateKey) return;
+		const approving = ready;
+		const signs =
+			$page.data.approvals?.signEmails || approving.some(({ kind }) => kind === 'spend');
 		phase = 'sending';
 		expanded = null;
+		signError = '';
+		const proofs = new Map<string, ApprovalProof>();
+		if (signs) {
+			try {
+				const actions = await Promise.all(approving.map(({ item }) => describeItem(item!)));
+				const signed = await signApprovals(actions, publicKey);
+				approving.forEach(({ id }, index) => proofs.set(id, signed[index]));
+			} catch (err) {
+				signError = err instanceof Error ? err.message : 'Could not confirm with your passkey.';
+				phase = 'review';
+				return;
+			}
+		}
 		await processItems(
-			ready,
+			approving,
 			async (row) => {
 				if (!row.item) return;
 				row.sending = true;
-				if (row.item.kind === 'email') await sendPreparedEmail(row.item, publicKey);
-				else await sendPreparedSpend(row.item, publicKey);
+				if (row.item.kind === 'email')
+					await sendPreparedEmail(row.item, publicKey, proofs.get(row.id));
+				else await sendPreparedSpend(row.item, publicKey, proofs.get(row.id)!);
 				row.sent = true;
 				row.sending = false;
 			},
@@ -219,6 +241,9 @@
 			{/each}
 		</ul>
 		<footer class="flex flex-wrap items-center justify-end gap-2 p-4">
+			{#if signError}
+				<p class="w-full text-sm text-red-600 dark:text-red-300" role="alert">{signError}</p>
+			{/if}
 			{#if refreshError}<p class="w-full text-sm">{refreshError}</p>{/if}
 			<Button variant="outline" onclick={close} disabled={phase === 'sending'}
 				>{phase === 'done' ? 'Done' : 'Cancel'}</Button
