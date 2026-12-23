@@ -3,18 +3,23 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ArelayClient, type DeliverFile } from './client.js';
-import { runMcpServer } from './mcp.js';
+import { describeResponse, runMcpServer } from './mcp.js';
+import { FileReplyKeyStore } from './replies.js';
 import { PACKAGE_VERSION } from './version.js';
 
 const USAGE = `arelay — deliver encrypted files from agents to an Agent Relay inbox
 
 Usage:
   arelay send <file...> [--title <title>] [--summary <text>] [--session <id>]
+  arelay ask <question> [--context <text>] [--option <answer>]... [--file <path>]... [--expires <minutes>] [--wait <minutes>]
+  arelay wait <session> [--for <minutes>]
   arelay check
   arelay mcp
 
 Commands:
   send     Encrypt and deliver files to the inbox (creates a session unless --session is given)
+  ask      Ask the human a question; with --wait, also wait for the answer
+  wait     Wait for the response to a question, email draft or spend request
   check    Verify the token and encryption setup, then print account status
   mcp      Run the MCP server on stdio (for Claude Code, Cursor, and other MCP hosts)
 
@@ -22,6 +27,10 @@ Options:
   --title <title>     Session title (defaults to the filenames)
   --summary <text>    Session summary shown under the title
   --session <id>      Add files to an existing session instead of creating one
+  --context <text>    What the human needs to know to answer
+  --option <answer>   A suggested answer (up to four)
+  --expires <minutes> Close the question after this time
+  --wait, --for       Minutes to wait (exit code 3 when there is no response in time)
   --url <url>         Relay base URL (default: $ARELAY_URL or https://arelay.app)
   --token <token>     Agent API token (default: $ARELAY_TOKEN)
   --version           Print the version
@@ -30,6 +39,8 @@ Options:
 Environment:
   ARELAY_TOKEN        Agent API token (create one in the portal under Account)
   ARELAY_URL          Relay base URL for self-hosted deployments
+  ARELAY_STATE_DIR    Where keys for reading replies are kept (default: ~/.config/arelay).
+                      Without this folder, replies to earlier requests cannot be read.
 
 Examples:
   arelay send report.md --title "Q2 revenue report"
@@ -64,7 +75,8 @@ function clientFromFlags(values: { url?: string; token?: string }): ArelayClient
 	}
 	return new ArelayClient({
 		token,
-		baseUrl: values.url ?? process.env.ARELAY_URL ?? undefined
+		baseUrl: values.url ?? process.env.ARELAY_URL ?? undefined,
+		replyKeys: new FileReplyKeyStore()
 	});
 }
 
@@ -121,6 +133,87 @@ async function commandSend(args: string[]): Promise<void> {
 	);
 }
 
+function minutes(value: string | undefined, name: string): number | undefined {
+	if (value === undefined) return undefined;
+	const number = Number(value);
+	if (!(number > 0)) fail(`${name} must be a number of minutes.`);
+	return number;
+}
+
+async function waitAndPrint(client: ArelayClient, sessionId: string, forMinutes: number) {
+	const response = await client.waitForResponse(sessionId, { timeoutMs: forMinutes * 60_000 });
+	console.log(
+		JSON.stringify(
+			{
+				session_id: sessionId,
+				type: response.type,
+				status: response.status,
+				final: response.final,
+				choice: response.reply?.choice,
+				text: response.reply?.text,
+				error: response.error ?? undefined,
+				note: describeResponse(response)
+			},
+			null,
+			2
+		)
+	);
+	if (!response.final) process.exitCode = 3;
+}
+
+async function commandAsk(args: string[]): Promise<void> {
+	const { values, positionals } = parseArgs({
+		args,
+		allowPositionals: true,
+		options: {
+			context: { type: 'string' },
+			option: { type: 'string', multiple: true },
+			file: { type: 'string', multiple: true },
+			expires: { type: 'string' },
+			wait: { type: 'string' },
+			url: { type: 'string' },
+			token: { type: 'string' }
+		}
+	});
+	const question = positionals.join(' ').trim();
+	if (!question) fail('No question. Usage: arelay ask "Deploy now?" --option Yes --option No');
+	const waitMinutes = minutes(values.wait, '--wait');
+	const expiresInMinutes = minutes(values.expires, '--expires');
+	const files: DeliverFile[] = await Promise.all(
+		(values.file ?? []).map(async (path) => ({
+			filename: basename(path),
+			content: new Uint8Array(
+				await readFile(path).catch(() => fail(`Could not read file: ${path}`))
+			)
+		}))
+	);
+	const client = clientFromFlags(values);
+	const { sessionId, portalUrl } = await client.askQuestion({
+		question,
+		context: values.context,
+		options: values.option,
+		expiresInMinutes,
+		files
+	});
+	if (waitMinutes) {
+		console.error(`Waiting for an answer: ${portalUrl}`);
+		await waitAndPrint(client, sessionId, waitMinutes);
+		return;
+	}
+	console.log(JSON.stringify({ session_id: sessionId, portal_url: portalUrl }, null, 2));
+}
+
+async function commandWait(args: string[]): Promise<void> {
+	const { values, positionals } = parseArgs({
+		args,
+		allowPositionals: true,
+		options: { for: { type: 'string' }, url: { type: 'string' }, token: { type: 'string' } }
+	});
+	const [sessionId] = positionals;
+	if (!sessionId) fail('No session. Usage: arelay wait <session> --for 10');
+	await waitAndPrint(clientFromFlags(values), sessionId, minutes(values.for, '--for') ?? 50 / 60);
+}
+
 async function commandCheck(args: string[]): Promise<void> {
 	const { values } = parseArgs({
 		args,
@@ -162,6 +255,12 @@ async function main(): Promise<void> {
 	switch (command) {
 		case 'send':
 			await commandSend(rest);
+			break;
+		case 'ask':
+			await commandAsk(rest);
+			break;
+		case 'wait':
+			await commandWait(rest);
 			break;
 		case 'check':
 			await commandCheck(rest);
