@@ -56,26 +56,30 @@
 
 	const approvalsLabel = $derived(
 		data.spendApprovals
-			? 'Email and spend approvals: nothing sends or charges until you say so'
-			: 'Email approvals: nothing sends until you say so'
+			? 'Email and payment approvals. Your passkey signs payments, and emails if you want'
+			: 'Email approvals. Your passkey can sign them if you want'
 	);
 	const PERSONAL_FEATURES = $derived([
 		approvalsLabel,
 		'Private inbox for agent deliveries, end-to-end encrypted',
+		'Questions from agents, answered from your inbox',
+		'What needs you first, in one list',
+		...(data.notifications ? ['Email and push notifications when an agent needs you'] : []),
 		'Unlimited deliveries and agent tokens',
 		'One inbox, one approver: you',
 		'500 MB encrypted storage, 25 MB per file'
 	]);
 	const PRO_FEATURES = [
 		'Everything in Personal',
+		'Approval rules: requests within your limits are grouped, so you approve them in one step',
+		'Daily brief, and recurring jobs folded into one row',
+		'Approval history export as CSV or JSON',
 		'10 GB encrypted storage, 100 MB per file',
 		'Priority support from the maintainer',
 		'Every team capability below, included in your seat as it ships'
 	];
 	const PRO_ROADMAP = [
-		'Approval rules: group what matches your limits and approve it in one step',
-		'Notification channels for time-sensitive approvals (Slack, Telegram, push)',
-		'Audit export of your own approval history',
+		'Notifications in Slack and Telegram',
 		'Add a second member and org keys turn on: shared inboxes, multiple approvers, roles, an org-wide audit log, SSO'
 	];
 </script>
@@ -325,12 +329,21 @@
 				</dt>
 				<dd class="mt-1 text-slate-500 dark:text-slate-400">
 					No. Deliveries are end-to-end encrypted on every plan and decrypted in your browser. The
-					one exception is the moment you approve an email: that message is revealed to the server
-					for the length of the send request, because email itself is not encrypted. The full
-					picture is on the <a
+					one exception is the moment you approve an email or a payment: its details are revealed to
+					the server for the length of that request, because it has to send or pay. The full picture
+					is on the <a
 						href="/security"
 						class="font-medium text-blue-600 underline dark:text-blue-300">security page</a
 					>.
+				</dd>
+			</div>
+			<div>
+				<dt class="font-semibold text-slate-900 dark:text-slate-100">
+					Can rules approve things without me?
+				</dt>
+				<dd class="mt-1 text-slate-500 dark:text-slate-400">
+					No. Your rules are encrypted, and only your browser can check them. They group what fits
+					your limits so you can approve it together, and payments still ask for your passkey.
 				</dd>
 			</div>
 			<div>

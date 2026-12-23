@@ -328,10 +328,6 @@
 						Sending credentials wrapped under your key and supplied only at approval time (section
 						5).
 					</li>
-					<li>
-						Approval records signed by the approving device, giving a tamper-evident audit trail
-						that neither we nor anyone holding our database can forge.
-					</li>
 					<li>Server-side policy at approval time: secret detection and external-domain flags.</li>
 					<li>
 						Real spending through single-use virtual cards (Stripe Issuing): approving a request

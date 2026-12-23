@@ -1,7 +1,7 @@
 export const DEFAULT_SITE_TITLE = 'Agent Relay';
 
 export const DEFAULT_SITE_DESCRIPTION =
-	'Agent Relay is where your AI agents ask permission. Agents draft emails, request spend, and deliver work into a private encrypted inbox. Nothing sends or charges until you approve it.';
+	'See only what needs you. Your AI agents ask questions, draft emails, request payments and deliver work into a private encrypted inbox. Nothing sends or charges until you approve it.';
 
 export const OG_IMAGE_PATH = '/og-image.jpg';
 export const OG_IMAGE_WIDTH = 1024;

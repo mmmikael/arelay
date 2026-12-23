@@ -207,9 +207,8 @@ hermes gateway start
 							<p>Run one command, pasting the token from step 2:</p>
 							{@render codeBlock('claude-code', CLAUDE_CODE_MCP)}
 							<p>
-								Done — your agent now has three tools: <code>deliver_to_inbox</code>,
-								<code>list_inbox_sessions</code>, and <code>submit_email_draft</code>. Encryption is
-								handled automatically.
+								Done. Your agent can now deliver work, ask you questions and read your answers, and
+								submit emails and payments for your approval. Encryption is handled automatically.
 							</p>
 						{:else if activePath === 'mcp'}
 							<p>
@@ -218,8 +217,9 @@ hermes gateway start
 							</p>
 							{@render codeBlock('mcp-json', MCP_JSON)}
 							<p>
-								The server exposes <code>deliver_to_inbox</code>,
-								<code>list_inbox_sessions</code>, and <code>submit_email_draft</code>.
+								The tools are <code>deliver_to_inbox</code>, <code>ask_human</code>,
+								<code>get_response</code>, <code>submit_email_draft</code>,
+								<code>submit_spend_request</code> and <code>list_inbox_sessions</code>.
 							</p>
 						{:else if activePath === 'cli'}
 							<p>
@@ -292,15 +292,21 @@ hermes gateway start
 						— the delivery appears in your <a href="/portal">portal</a> within seconds, ready to preview
 						and download.
 					</p>
+					<p>
+						Try a question too: <em
+							>“Ask me in Agent Relay which city to use for the demo, and wait for my answer.”</em
+						> Your answer goes straight back to the agent.
+					</p>
 				</div>
 			</section>
 
 			<section class="extra">
-				<h2>Optional: Email Review Relay</h2>
+				<h2>Optional: approve emails before they are sent</h2>
 				<p>
 					Agents can also draft outbound email for your approval: drafts arrive encrypted in the
 					same inbox, and nothing is sent until you review and approve. Add your Cloudflare email
-					credentials under <strong>Account → Email sending</strong> to enable sending.
+					credentials under <strong>Account → Email sending</strong> to enable sending. Agents never get
+					access to your mailbox.
 				</p>
 			</section>
 
