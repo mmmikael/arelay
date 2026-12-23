@@ -53,8 +53,8 @@ describe('createExcerptLoader', () => {
 		const loaded: string[] = [];
 		const finish: Record<string, () => void> = {};
 		const request = createExcerptLoader(
-			(key) => loaded.push(key),
-			(id) => new Promise((resolve) => (finish[id] = () => resolve(id)))
+			({ key }) => loaded.push(key),
+			(id) => new Promise((resolve) => (finish[id] = () => resolve({ text: id })))
 		);
 		const ask = (...ids: string[]) =>
 			request(
