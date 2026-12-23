@@ -61,3 +61,22 @@ describe('emailDraftBundle', () => {
 		expect(bundleMatchesAgent(agentFieldsToBundle(agent), agent)).toBe(true);
 	});
 });
+
+describe('parseEmailDraftBundleJson with embedded images', () => {
+	const base = { to: 'a@x.test', from_email: 'b@x.test', from_name: null, subject: 's' };
+	const html = '<img src="cid:arelay-inline-1">';
+
+	it('shows the images of a sent copy', () => {
+		const attachments = [{ content_id: 'arelay-inline-1', type: 'image/png', content: 'QUJD' }];
+		expect(parseEmailDraftBundleJson(JSON.stringify({ ...base, html, attachments }))?.html).toBe(
+			'<img src="data:image/png;base64,QUJD">'
+		);
+	});
+
+	it('ignores malformed attachments', () => {
+		const attachments = [null, { content_id: 1 }];
+		expect(parseEmailDraftBundleJson(JSON.stringify({ ...base, html, attachments }))?.html).toBe(
+			html
+		);
+	});
+});

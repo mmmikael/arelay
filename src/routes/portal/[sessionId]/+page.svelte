@@ -281,7 +281,11 @@
 				class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100 sm:text-base"
 				title={sessionTitle}
 			>
-				{sessionTitle}
+				{#if data.emailDraft}
+					{data.emailDraft.status === 'sent' ? 'Sent email' : 'Email draft'}
+				{:else}
+					{sessionTitle}
+				{/if}
 			</h1>
 			{#if files.length === 1 && selectedFile}
 				<p class="truncate text-xs text-slate-500 dark:text-slate-400">{selectedFile.filename}</p>
@@ -337,7 +341,11 @@
 	<div class="relative flex min-h-0 flex-1">
 		{#if isReview}
 			{#key data.session.id}
-				<div class="min-w-0 flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 sm:p-6">
+				<div
+					class="min-w-0 flex-1 overflow-y-auto {data.emailDraft
+						? ''
+						: 'bg-slate-50 dark:bg-slate-950 sm:p-6'}"
+				>
 					{#if data.emailDraft && decryptingDraft && !activeEmailDraft}
 						<p role="status" class="p-4 text-sm text-slate-500 dark:text-slate-400">
 							Opening draft…

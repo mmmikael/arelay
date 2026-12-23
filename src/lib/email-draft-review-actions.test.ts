@@ -5,6 +5,7 @@ import {
 	buildEditableBundle,
 	buildSentEmailBundle,
 	parseRecipientInput,
+	plainTextForSend,
 	reviewPayloadNeeded
 } from '$lib/email-draft-review-actions';
 
@@ -112,5 +113,13 @@ describe('email-draft-review-actions', () => {
 		expect(JSON.parse(String(init.body))).toMatchObject({
 			attachments: [{ content_id: 'arelay-inline-1', disposition: 'inline' }]
 		});
+	});
+});
+
+describe('plainTextForSend', () => {
+	it('drops the original plain text once the body is edited', () => {
+		const draft = { html: '<p>Meet at 3</p>', text: 'Meet at 3' };
+		expect(plainTextForSend(draft, draft.html)).toBe('Meet at 3');
+		expect(plainTextForSend(draft, '<p>Meet at 4</p>')).toBeNull();
 	});
 });

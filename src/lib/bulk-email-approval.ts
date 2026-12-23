@@ -1,6 +1,10 @@
 import { encryptString } from '$lib/e2ee';
 import { decryptEmailDraftFields, emailDraftDisplayFields } from '$lib/email-draft-decrypt';
-import { buildApproveRequestInit, buildSentEmailBundle } from '$lib/email-draft-review-actions';
+import {
+	buildApproveRequestInit,
+	buildSentEmailBundle,
+	plainTextForSend
+} from '$lib/email-draft-review-actions';
 import { flushDraftEdits } from '$lib/email-draft-save-queue';
 import type { EmailDraftBundle } from '$lib/email-draft-bundle';
 import type { EmailDraftRecord } from '$plugins/email-review-relay/types';
@@ -51,7 +55,13 @@ export async function prepareEmail(
 	if (![bundle.to, bundle.from_email, bundle.subject, bundle.html].every((value) => value.trim())) {
 		throw new Error('Open this draft to fill in missing fields.');
 	}
-	return { id, reviewVersion, retry: draft.status === 'failed', bundle, text: fields.text };
+	return {
+		id,
+		reviewVersion,
+		retry: draft.status === 'failed',
+		bundle,
+		text: plainTextForSend(fields, bundle.html)
+	};
 }
 
 export async function sendPreparedEmail(email: PreparedEmail, publicKeyJwk: JsonWebKey) {

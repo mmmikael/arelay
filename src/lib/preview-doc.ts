@@ -71,6 +71,7 @@ const PLAIN_TEXT_PREVIEW_STYLES = `
 		color: #0f172a;
 		background: #fff;
 	}
+	@media (min-width: 640px) { body { padding: 1rem 1.5rem; } }
 	pre.plain-text-body {
 		white-space: pre-wrap;
 		word-break: break-word;
@@ -159,8 +160,18 @@ const ARTIFACT_FRAGMENT_PREVIEW_STYLES = `
 	img { max-width: 100%; height: auto; }
 `;
 
-function buildArtifactFragmentPreviewDoc(sanitized: string, dark = false): string {
-	const styleTag = `<style>${ARTIFACT_FRAGMENT_PREVIEW_STYLES}</style>`;
+/** Mail apps show an email fragment with their own margin and font. Never sent. */
+const EMAIL_FRAGMENT_PREVIEW_STYLES = `
+	body { box-sizing: border-box; padding: 1rem; font-family: Arial, Helvetica, sans-serif; }
+	@media (min-width: 640px) { body { padding: 1.25rem 1.5rem; } }
+`;
+
+function buildArtifactFragmentPreviewDoc(
+	sanitized: string,
+	dark = false,
+	extraStyles = ''
+): string {
+	const styleTag = `<style>${ARTIFACT_FRAGMENT_PREVIEW_STYLES}${extraStyles}</style>`;
 	const className = dark ? ' class="dark"' : '';
 	return `<!doctype html><html${className}><head><meta charset="utf-8">${FONT_PREVIEW_HEAD}${styleTag}</head><body>${sanitized}</body></html>`;
 }
@@ -192,7 +203,7 @@ export function toEmailPreviewHtmlDocument(html: string, dark = false): string {
 		return buildPlainTextPreviewDoc(html, dark);
 	}
 	const sanitized = sanitizeEmailPreviewHtml(html);
-	return buildArtifactFragmentPreviewDoc(sanitized, dark);
+	return buildArtifactFragmentPreviewDoc(sanitized, dark, EMAIL_FRAGMENT_PREVIEW_STYLES);
 }
 
 /** Prepare html field for outbound email (preview parity). */

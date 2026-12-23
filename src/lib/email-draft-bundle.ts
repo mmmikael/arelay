@@ -1,3 +1,5 @@
+import { restoreInlineDataImages, type EmailInlineAttachment } from '$lib/email-inline-images';
+
 /** Human review or sent snapshot of editable email draft fields (encrypted as one JSON blob). */
 export type EmailDraftBundle = {
 	to: string;
@@ -39,6 +41,18 @@ function parseOptionalRecipientList(value: unknown): string[] | null {
 	return value;
 }
 
+/** A sent copy keeps its embedded images as attachments; put them back to display it. */
+function withInlineImages(html: string, attachments: unknown): string {
+	if (!Array.isArray(attachments)) return html;
+	const images = attachments.filter(
+		(item): item is EmailInlineAttachment =>
+			typeof item?.content_id === 'string' &&
+			typeof item.type === 'string' &&
+			typeof item.content === 'string'
+	);
+	return restoreInlineDataImages(html, images);
+}
+
 export function parseEmailDraftBundleJson(json: string): EmailDraftBundle | null {
 	try {
 		const value = JSON.parse(json) as unknown;
@@ -66,7 +80,7 @@ export function parseEmailDraftBundleJson(json: string): EmailDraftBundle | null
 			from_email: record.from_email,
 			from_name: typeof fromName === 'string' ? fromName : null,
 			subject: record.subject,
-			html: record.html
+			html: withInlineImages(record.html, record.attachments)
 		};
 	} catch {
 		return null;
