@@ -1,6 +1,6 @@
 {
 	"name": "@arelay/app",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"description": "See only what needs you: an end-to-end encrypted inbox where AI agents ask questions, request approval and deliver work.",
 	"license": "MIT",
