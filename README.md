@@ -152,16 +152,19 @@ and the bundled Node reference scripts in the skill for working encryption code.
 
 **Hermes cron** (`--deliver arelay`) needs [arelay-hermes-plugin](https://github.com/mmmikael/arelay-hermes-plugin).
 Cron runs in the **gateway**, not the interactive CLI — put credentials in
-`~/.hermes/.env` (including `AGENT_RELAY_HOME_CHANNEL=https://arelay.app`), install the
+`~/.hermes/.env` (`ARELAY_TOKEN` and `AGENT_RELAY_HOME_CHANNEL=https://arelay.app`), install the
 plugin, then restart the gateway:
 
 ```bash
 hermes plugins install mmmikael/arelay-hermes-plugin --enable
-# ~/.hermes/.env: AGENT_API_TOKEN, AGENT_RELAY_URL, AGENT_RELAY_HOME_CHANNEL
-#   (the Hermes plugin reads its own variables, not the CLI's ARELAY_* ones)
+# ~/.hermes/.env: ARELAY_TOKEN and AGENT_RELAY_HOME_CHANNEL=https://arelay.app
+#   (self-hosted: also ARELAY_URL, and use your own address in both)
 hermes gateway start
 /cron add "0 9 * * *" "Your prompt. Never use [SILENT]." --deliver arelay
 ```
+
+The plugin only delivers. To let Hermes ask you questions and read your answers, add the
+[MCP server](https://github.com/mmmikael/arelay-hermes-plugin#let-your-agent-ask-you-questions).
 
 ### Encryption (required)
 

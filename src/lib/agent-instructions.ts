@@ -59,7 +59,7 @@ export function buildAgentSetupInstructions(input: AgentInstructionsInput = {}):
 		'',
 		'2. If you cannot register MCP servers, install the agent skill and follow the HTTP API it documents:',
 		'   npx skills add mmmikael/arelay-skills --skill agent-relay -g -y',
-		`   The skill reads AGENT_RELAY_URL=${relayUrl} and AGENT_API_TOKEN=${token} from the environment.`,
+		`   The skill reads ${shellEnv} from the environment.`,
 		'',
 		'3. Verify the connection and that my encryption setup is complete:',
 		`   ${shellEnv} npx -y @arelay/cli check`,

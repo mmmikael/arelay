@@ -67,8 +67,8 @@ npx -y @arelay/cli send report.md --title "Q2 revenue report"`;
 hermes skills install mmmikael/arelay-skills/agent-relay`;
 
 	const HERMES_CRON = `hermes plugins install mmmikael/arelay-hermes-plugin --enable
-# ~/.hermes/.env: AGENT_API_TOKEN, AGENT_RELAY_URL, AGENT_RELAY_HOME_CHANNEL
-#   (the Hermes plugin reads its own variables, not the CLI's ARELAY_* ones)
+# ~/.hermes/.env: ARELAY_TOKEN and AGENT_RELAY_HOME_CHANNEL=https://arelay.app
+#   (self-hosted: also ARELAY_URL, and use your own address in both)
 hermes gateway start
 /cron add "0 9 * * *" "Your prompt. Never use [SILENT]." --deliver arelay`;
 
