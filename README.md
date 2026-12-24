@@ -112,7 +112,7 @@ npx -y @arelay/cli send report.md --title "Q2 revenue report"
 ```
 
 Or register it as an MCP server so agents can deliver work natively
-(`deliver_to_inbox`, `ask_human`, `get_response`, `submit_email_draft`, `submit_spend_request`
+(`deliver_to_inbox`, `ask_human`, `get_response`, `withdraw_request`, `submit_email_draft`, `submit_spend_request`
 and `list_inbox_sessions` tools):
 
 ```bash

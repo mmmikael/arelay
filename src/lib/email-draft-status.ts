@@ -11,6 +11,8 @@ export function emailDraftStatusLabel(
 			return 'Sent';
 		case 'rejected':
 			return 'Rejected';
+		case 'withdrawn':
+			return 'Withdrawn';
 		case 'failed':
 			return context === 'detail' ? 'Send failed — retry available' : 'Send failed';
 		case 'approved':

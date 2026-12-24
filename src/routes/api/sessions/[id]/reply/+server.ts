@@ -12,6 +12,9 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 	if (session.delivery_type !== 'question' && session.delivery_type !== 'generic') {
 		return routeJsonError(locals, 409, 'Approve or reject this request instead');
 	}
+	if (session.withdrawn_at) {
+		return routeJsonError(locals, 409, 'The agent withdrew this question');
+	}
 	if (!session.encrypted_reply_key) {
 		return routeJsonError(locals, 409, 'This agent cannot receive replies');
 	}

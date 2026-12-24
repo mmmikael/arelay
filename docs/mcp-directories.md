@@ -85,7 +85,7 @@ implemented.
 Agents can send email with the user's approval. They cannot read the user's mailbox, so never
 describe this as mailbox access.
 
-**Tools:** `deliver_to_inbox`, `ask_human`, `get_response`, `submit_email_draft`,
+**Tools:** `deliver_to_inbox`, `ask_human`, `get_response`, `withdraw_request`, `submit_email_draft`,
 `submit_spend_request`, `list_inbox_sessions`
 
 **Install:** `npx -y @arelay/cli mcp` with `ARELAY_TOKEN` from Account → Agent tokens

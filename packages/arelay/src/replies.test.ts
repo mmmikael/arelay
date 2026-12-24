@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ArelayClient } from './client.js';
-import { describeResponse } from './mcp.js';
+import { describeResponse, withdrawAll } from './mcp.js';
 import { createReplyKeyPair, FileReplyKeyStore, type ReplyKeyStore } from './replies.js';
 
 type Body = Record<string, unknown>;
@@ -174,6 +174,22 @@ describe('replies', () => {
 		expect(other).not.toBe(first);
 		expect(relay.requests[1]!.body.attention).toBe('problem');
 		expect(JSON.stringify(relay.requests)).not.toContain('nightly');
+	});
+
+	it('withdraws several requests, and one failure does not stop the rest', async () => {
+		const withdrawn: string[] = [];
+		const client = {
+			withdraw: async (id: string) => {
+				if (id === 'decided') throw new Error('Too late');
+				withdrawn.push(id);
+			}
+		} as unknown as ArelayClient;
+		expect(await withdrawAll(client, ['a', 'decided', 'b', 'a'])).toEqual([
+			{ session_id: 'a', withdrawn: true },
+			{ session_id: 'decided', withdrawn: false, error: 'Too late' },
+			{ session_id: 'b', withdrawn: true }
+		]);
+		expect(withdrawn).toEqual(['a', 'b']);
 	});
 
 	it('never reads silence as approval', () => {

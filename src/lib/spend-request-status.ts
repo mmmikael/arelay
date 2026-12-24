@@ -13,6 +13,8 @@ export function spendRequestStatusLabel(
 			return 'Paid';
 		case 'rejected':
 			return 'Rejected';
+		case 'withdrawn':
+			return 'Withdrawn';
 		case 'failed':
 			return context === 'detail' ? 'Charge failed — retry available' : 'Charge failed';
 		default:

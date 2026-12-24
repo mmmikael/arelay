@@ -38,6 +38,12 @@ npx -y @arelay/cli wait <session_id> --for 10
 Prints JSON with `status`, `choice` and `text`. The exit code is 3 when there is no response in
 time. No answer is never approval.
 
+Take back requests that still wait, so the human does not have to reject each one:
+
+```sh
+npx -y @arelay/cli withdraw <session_id> <session_id> --reason "Sent with the wrong link"
+```
+
 ## MCP server
 
 Give any MCP-capable agent (Claude Code, Cursor, Claude Desktop, ...) the ability to
@@ -68,6 +74,7 @@ Tools:
   `thread` folds the deliveries of a recurring job into one row, and `attention: "problem"` notifies the human.
 - **`ask_human`**: ask a question, with up to four suggested answers, files and an expiry.
 - **`get_response`**: read the answer to a question, or the decision and note on an email or payment. It can wait up to 50 seconds.
+- **`withdraw_request`**: take back questions, emails or payments that still wait. Only for requests made with the same token.
 - **`list_inbox_sessions`** — list session ids, timestamps, and read state (titles are E2EE and unreadable by agents).
 - **`submit_email_draft`** — submit an outbound email for human approval (Email Review Relay plugin; nothing is sent until the human approves it in the portal).
 - **`submit_spend_request`**: propose a payment for human approval (Spend Review Relay plugin; nothing is charged until then).
@@ -94,7 +101,7 @@ console.log(result.portalUrl);
 ```
 
 Lower-level methods: `createSession`, `updateSession`, `uploadArtifact`, `listSessions`,
-`getSession`, `createEmailDraft`, `createSpendRequest`, `askQuestion`, `getResponse`, `waitForResponse`, `getE2eeConfig`. Envelope crypto primitives
+`getSession`, `createEmailDraft`, `createSpendRequest`, `askQuestion`, `getResponse`, `waitForResponse`, `withdraw`, `getE2eeConfig`. Envelope crypto primitives
 (`encryptBytes`, `encryptString`) are exported for custom integrations.
 
 ## Environment

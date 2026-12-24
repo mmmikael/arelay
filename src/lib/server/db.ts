@@ -27,6 +27,8 @@ export type InboxSession = {
 	is_archived: boolean;
 	delivery_type?: string;
 	expires_at?: Date | null;
+	/** When its agent took the request back. */
+	withdrawn_at?: Date | null;
 	replied?: boolean;
 	attention?: Attention;
 	/** An email, payment or question that waits for the user, or an unopened problem. */
@@ -147,6 +149,7 @@ export async function listSessions(ownerUserId: string): Promise<InboxSession[]>
 			(s.archived_at IS NOT NULL) AS is_archived,
 			s.delivery_type,
 			s.expires_at,
+			s.withdrawn_at,
 			EXISTS (SELECT 1 FROM session_replies x WHERE x.session_id = s.id) AS replied,
 			s.attention,
 			${needsYouCondition(db)} AS needs_you,
@@ -208,6 +211,8 @@ type SessionWithDeliveryType = InboxSession & {
 	encrypted_question: JsonObject | null;
 	encrypted_reply_key: JsonObject | null;
 	expires_at: Date | null;
+	withdrawn_at: Date | null;
+	encrypted_withdraw_reason: JsonObject | null;
 	replaces_session_id: string | null;
 };
 
@@ -229,6 +234,8 @@ export async function getSession(
 			encrypted_question,
 			encrypted_reply_key,
 			expires_at,
+			withdrawn_at,
+			encrypted_withdraw_reason,
 			replaces_session_id,
 			read_at,
 			archived_at,
@@ -251,6 +258,8 @@ export async function getSession(
 			encrypted_question,
 			encrypted_reply_key,
 			expires_at,
+			withdrawn_at,
+			encrypted_withdraw_reason,
 			replaces_session_id,
 			read_at,
 			archived_at,
@@ -571,6 +580,7 @@ export async function getAccountStorageUsedBytes(ownerUserId: string): Promise<n
 					COALESCE(pg_column_size(encrypted_title), 0) +
 					COALESCE(pg_column_size(encrypted_summary), 0) +
 					COALESCE(pg_column_size(encrypted_question), 0) +
+					COALESCE(pg_column_size(encrypted_withdraw_reason), 0) +
 					COALESCE(pg_column_size(encrypted_reply_key), 0)
 				), 0)
 				FROM inbox_sessions

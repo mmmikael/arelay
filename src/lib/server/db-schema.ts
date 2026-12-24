@@ -114,6 +114,9 @@ export const inboxSessions = pgTable(
 		}),
 		/** A keyed hash of a recurring job's name, made by the agent. */
 		threadKey: text('thread_key'),
+		/** When the agent took its request back, and why, encrypted like the title. */
+		withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+		encryptedWithdrawReason: jsonb('encrypted_withdraw_reason').$type<JsonObject>(),
 		readAt: timestamp('read_at', { withTimezone: true }),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

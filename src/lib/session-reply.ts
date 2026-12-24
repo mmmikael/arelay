@@ -48,13 +48,18 @@ export async function decryptSuggestedAnswers(
 		: [];
 }
 
-export type QuestionStatus = 'pending' | 'answered' | 'expired';
+export type QuestionStatus = 'pending' | 'answered' | 'expired' | 'withdrawn';
 
 export function questionStatus(
-	session: { replied?: boolean; expires_at?: string | Date | null },
+	session: {
+		replied?: boolean;
+		expires_at?: string | Date | null;
+		withdrawn_at?: string | Date | null;
+	},
 	now = Date.now()
 ): QuestionStatus {
 	if (session.replied) return 'answered';
+	if (session.withdrawn_at) return 'withdrawn';
 	return session.expires_at && new Date(session.expires_at).getTime() <= now
 		? 'expired'
 		: 'pending';
