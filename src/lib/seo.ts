@@ -12,6 +12,7 @@ export const PUBLIC_INDEXABLE_PATHS = [
 	'/pricing',
 	'/getting-started',
 	'/security',
+	'/whats-new',
 	'/terms',
 	'/privacy'
 ] as const;
