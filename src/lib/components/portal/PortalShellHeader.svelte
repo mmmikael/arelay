@@ -4,10 +4,13 @@
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
+	import Gift from '@lucide/svelte/icons/gift';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import LockKeyholeOpen from '@lucide/svelte/icons/lock-keyhole-open';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
+	import { hasUnseenNews } from '$lib/whats-new';
+	import { onMount } from 'svelte';
 
 	let {
 		currentUserEmail,
@@ -26,6 +29,11 @@
 		onShieldClick: () => void | Promise<void>;
 		onLogout: () => void | Promise<void>;
 	} = $props();
+
+	let unseenNews = $state(false);
+	onMount(() => {
+		unseenNews = hasUnseenNews();
+	});
 </script>
 
 <header
@@ -44,10 +52,23 @@
 			<span
 				class="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-slate-100 sm:hidden"
 			>
-				Sessions · {#if unreadCount > 0}{unreadCount} unread{:else}{sessionCount} sessions{/if}
+				{#if unreadCount > 0}{unreadCount} unread{:else}{sessionCount} sessions{/if}
 			</span>
 		</div>
 		<div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+			<a
+				href="/whats-new"
+				title="What's new"
+				aria-label={unseenNews ? "What's new, not opened yet" : "What's new"}
+				class="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+			>
+				<Gift class="h-4 w-4" />
+				{#if unseenNews}
+					<span
+						class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-blue-600 dark:border-slate-950 dark:bg-blue-400"
+					></span>
+				{/if}
+			</a>
 			<a
 				href="/portal/account"
 				title={currentUserEmail ?? 'Account'}

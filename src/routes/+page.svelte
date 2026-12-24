@@ -678,6 +678,7 @@
 			<a href="/getting-started">Getting started</a>
 			<a href="/pricing">Pricing</a>
 			<a href="/security">Security</a>
+			<a href="/whats-new">What's new</a>
 			<a href="/terms">Terms</a>
 			<a href="/privacy">Privacy</a>
 		</nav>
