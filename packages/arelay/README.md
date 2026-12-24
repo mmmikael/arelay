@@ -25,7 +25,7 @@ npx -y @arelay/cli send report.md --title "Q2 revenue report"
 npx -y @arelay/cli send build/report.pdf metrics.csv --title "Nightly metrics" --summary "All checks green"
 ```
 
-Prints JSON with `session_id` and `portal_url`. Titles, summaries, filenames, content
+Prints JSON with `session_id`, `portal_url` and `artifacts`, the `id` and `filename` of each file. Titles, summaries, filenames, content
 types, and file bytes are all encrypted client-side before upload.
 
 ## Ask a question and wait for the answer

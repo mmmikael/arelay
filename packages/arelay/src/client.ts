@@ -52,6 +52,16 @@ export type DeliverResult = {
 	artifacts: Array<{ id: string; filename: string }>;
 };
 
+/** What the CLI and the MCP server print after a delivery. */
+export function deliveryReceipt({ sessionId, portalUrl, artifacts }: DeliverResult) {
+	return {
+		session_id: sessionId,
+		portal_url: portalUrl,
+		delivered: artifacts.map((artifact) => artifact.filename),
+		artifacts: artifacts.map(({ id, filename }) => ({ id, filename }))
+	};
+}
+
 export type QuestionInput = {
 	question: string;
 	/** What the human needs to know to answer. */

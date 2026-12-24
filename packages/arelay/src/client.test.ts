@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ArelayApiError, ArelayClient } from './client.js';
+import { ArelayApiError, ArelayClient, deliveryReceipt } from './client.js';
 import { guessContentType } from './content-type.js';
 
 const subtle = globalThis.crypto.subtle;
@@ -53,6 +53,7 @@ describe('ArelayClient', () => {
 	it('delivers files: fetches the key once, creates a session, uploads encrypted artifacts', async () => {
 		const jwk = await publicKeyJwk();
 		const recorded: RecordedRequest[] = [];
+		let uploads = 0;
 		const client = new ArelayClient({
 			token: 'ar_test',
 			baseUrl: 'https://relay.example/',
@@ -62,7 +63,7 @@ describe('ArelayClient', () => {
 					'POST /api/agent/sessions': () => ({ status: 201, body: { session: SESSION } }),
 					'POST /api/agent/sessions/session-1/artifacts': () => ({
 						status: 201,
-						body: { artifact: { id: 'artifact-1' } }
+						body: { artifact: { id: `artifact-${++uploads}` } }
 					})
 				},
 				recorded
@@ -80,7 +81,15 @@ describe('ArelayClient', () => {
 
 		expect(result.sessionId).toBe('session-1');
 		expect(result.portalUrl).toBe('https://relay.example/portal/session-1');
-		expect(result.artifacts).toHaveLength(2);
+		expect(deliveryReceipt(result)).toEqual({
+			session_id: 'session-1',
+			portal_url: 'https://relay.example/portal/session-1',
+			delivered: ['report.md', 'data.csv'],
+			artifacts: [
+				{ id: 'artifact-1', filename: 'report.md' },
+				{ id: 'artifact-2', filename: 'data.csv' }
+			]
+		});
 
 		// One config fetch despite four encrypting calls.
 		const configCalls = recorded.filter((req) => req.url.includes('/e2ee/config'));
