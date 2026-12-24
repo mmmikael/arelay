@@ -86,7 +86,7 @@
 				<span class="text-xs text-slate-500 dark:text-slate-400" role="status">{status}</span>
 			</div>
 			<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-				Sent to {email}. Emails show counts only, never titles or content.
+				Sent to {email}. Notifications show counts only, never titles or content.
 			</p>
 
 			<label class="mt-3 flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
@@ -157,6 +157,21 @@
 					</span>
 				</label>
 			{/if}
+			<label class="mt-3 flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+				<input
+					type="checkbox"
+					class="mt-0.5 h-4 w-4"
+					checked={draft.productUpdates}
+					disabled={saving}
+					onchange={(event) => save({ productUpdates: event.currentTarget.checked })}
+				/>
+				<span>
+					Email me product updates
+					<span class="block text-xs text-slate-500 dark:text-slate-400">
+						Occasional news about Agent Relay.
+					</span>
+				</span>
+			</label>
 			{#if error}<p class="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>{/if}
 		</div>
 	</div>

@@ -123,6 +123,7 @@
 	let emailVerificationSent = $state(false);
 	let emailVerificationToken = $state('');
 	let legalAccepted = $state(false);
+	let productUpdates = $state(false);
 	let passkeyBusy = $state(false);
 	let passkeyError = $state('');
 	const inputClass =
@@ -298,7 +299,8 @@
 					emailVerificationToken,
 					termsAccepted: legalAccepted,
 					termsVersion: TERMS_VERSION,
-					privacyVersion: PRIVACY_VERSION
+					privacyVersion: PRIVACY_VERSION,
+					productUpdates
 				})
 			});
 			const optionsJSON = await optionsRes.json();
@@ -482,6 +484,16 @@
 											>Privacy Policy</a
 										>.
 									</span>
+								</label>
+								<label
+									class="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+								>
+									<input
+										type="checkbox"
+										bind:checked={productUpdates}
+										class="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+									/>
+									<span>Email me occasional product updates (optional).</span>
 								</label>
 								{#if emailVerificationSent}
 									{#if shouldShowPasskeyStorageHint()}

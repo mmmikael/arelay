@@ -2,6 +2,7 @@ import type { TransactionSql } from 'postgres';
 import { getDb } from '$lib/server/db-connection';
 import { needsYouCondition } from '../waiting';
 import { areNotificationsEnabled } from './config';
+import type { UnsubscribeKind } from './unsubscribe';
 
 export type NotificationKind = 'approval' | 'problem';
 
@@ -19,6 +20,7 @@ const MAX_PROBLEMS_PER_DAY = 5;
 export type NotificationPreferences = {
 	approvalEmails: boolean;
 	dailyEmail: boolean;
+	productUpdates: boolean;
 	dailyHour: number;
 	timeZone: string;
 };
@@ -26,6 +28,7 @@ export type NotificationPreferences = {
 export const DEFAULT_PREFERENCES: NotificationPreferences = {
 	approvalEmails: true,
 	dailyEmail: false,
+	productUpdates: false,
 	dailyHour: 8,
 	timeZone: 'UTC'
 };
@@ -33,6 +36,7 @@ export const DEFAULT_PREFERENCES: NotificationPreferences = {
 type PreferencesRow = {
 	approval_emails: boolean;
 	daily_email: boolean;
+	product_updates: boolean;
 	daily_hour: number;
 	time_zone: string;
 };
@@ -40,6 +44,7 @@ type PreferencesRow = {
 const fromRow = (row: PreferencesRow): NotificationPreferences => ({
 	approvalEmails: row.approval_emails,
 	dailyEmail: row.daily_email,
+	productUpdates: row.product_updates,
 	dailyHour: row.daily_hour,
 	timeZone: row.time_zone
 });
@@ -47,7 +52,7 @@ const fromRow = (row: PreferencesRow): NotificationPreferences => ({
 export async function getNotificationPreferences(userId: string): Promise<NotificationPreferences> {
 	const db = getDb();
 	const [row] = await db<PreferencesRow[]>`
-		SELECT approval_emails, daily_email, daily_hour, time_zone
+		SELECT approval_emails, daily_email, product_updates, daily_hour, time_zone
 		FROM notification_preferences
 		WHERE user_id = ${userId}
 	`;
@@ -61,17 +66,18 @@ export async function saveNotificationPreferences(
 	lastDailyAt: Date | null
 ): Promise<void> {
 	const db = getDb();
-	const { approvalEmails, dailyEmail, dailyHour, timeZone } = preferences;
+	const { approvalEmails, dailyEmail, productUpdates, dailyHour, timeZone } = preferences;
 	await db`
 		INSERT INTO notification_preferences (
-			user_id, approval_emails, daily_email, daily_hour, time_zone, last_daily_at
+			user_id, approval_emails, daily_email, product_updates, daily_hour, time_zone, last_daily_at
 		)
 		VALUES (
-			${userId}, ${approvalEmails}, ${dailyEmail}, ${dailyHour}, ${timeZone}, ${lastDailyAt}
+			${userId}, ${approvalEmails}, ${dailyEmail}, ${productUpdates}, ${dailyHour}, ${timeZone}, ${lastDailyAt}
 		)
 		ON CONFLICT (user_id) DO UPDATE SET
 			approval_emails = EXCLUDED.approval_emails,
 			daily_email = EXCLUDED.daily_email,
+			product_updates = EXCLUDED.product_updates,
 			daily_hour = EXCLUDED.daily_hour,
 			time_zone = EXCLUDED.time_zone,
 			last_daily_at = COALESCE(EXCLUDED.last_daily_at, notification_preferences.last_daily_at),
@@ -79,15 +85,23 @@ export async function saveNotificationPreferences(
 	`;
 }
 
-export async function turnOffEmails(userId: string, kind: 'approvals' | 'daily'): Promise<void> {
+export async function turnOffEmails(userId: string, kind: UnsubscribeKind): Promise<void> {
 	const db = getDb();
+	const column = { approvals: 'approval_emails', daily: 'daily_email', updates: 'product_updates' };
 	// An account that was deleted since has nothing to turn off.
 	await db`
-		INSERT INTO notification_preferences (user_id, approval_emails, daily_email)
-		SELECT id, ${kind !== 'approvals'}, FALSE FROM users WHERE id = ${userId}
-		ON CONFLICT (user_id) DO UPDATE SET
-			${kind === 'approvals' ? db`approval_emails = FALSE` : db`daily_email = FALSE`},
-			updated_at = NOW()
+		INSERT INTO notification_preferences (user_id, ${db(column[kind])})
+		SELECT id, FALSE FROM users WHERE id = ${userId}
+		ON CONFLICT (user_id) DO UPDATE SET ${db(column[kind])} = FALSE, updated_at = NOW()
+	`;
+}
+
+export async function setProductUpdates(userId: string, on: boolean): Promise<void> {
+	const db = getDb();
+	await db`
+		INSERT INTO notification_preferences (user_id, product_updates)
+		VALUES (${userId}, ${on})
+		ON CONFLICT (user_id) DO UPDATE SET product_updates = EXCLUDED.product_updates, updated_at = NOW()
 	`;
 }
 

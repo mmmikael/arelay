@@ -21,6 +21,11 @@ describe('unsubscribe token', () => {
 		).toString('base64url');
 		expect(readUnsubscribeToken(`${forged}.${signature}`)).toBeNull();
 		expect(readUnsubscribeToken(createSignedValue({ userId: 'u1', kind: 'daily' }))).toBeNull();
+		expect(
+			readUnsubscribeToken(
+				createSignedValue({ purpose: 'unsubscribe', userId: 'u1', kind: 'everything' })
+			)
+		).toBeNull();
 		expect(readUnsubscribeToken('abc')).toBeNull();
 		expect(readUnsubscribeToken(null)).toBeNull();
 	});

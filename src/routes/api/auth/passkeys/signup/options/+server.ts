@@ -25,6 +25,7 @@ export const POST: RequestHandler = async ({ locals, cookies, request, url }) =>
 		termsAccepted?: unknown;
 		termsVersion?: unknown;
 		privacyVersion?: unknown;
+		productUpdates?: unknown;
 	};
 	const email = normalizeEmail(body.email);
 	if (!email) {
@@ -90,6 +91,7 @@ export const POST: RequestHandler = async ({ locals, cookies, request, url }) =>
 		emailVerificationChallengeId: emailVerification.id,
 		termsVersion: TERMS_VERSION,
 		privacyVersion: PRIVACY_VERSION,
+		productUpdates: body.productUpdates === true,
 		expiresAt: challengeExpiresAt()
 	});
 

@@ -15,6 +15,7 @@ export type RegisterChallenge = {
 	emailVerificationChallengeId?: string;
 	termsVersion?: string;
 	privacyVersion?: string;
+	productUpdates?: boolean;
 	expiresAt: number;
 };
 

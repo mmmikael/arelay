@@ -4,7 +4,18 @@
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	const name = $derived(data.kind === 'daily' ? 'daily emails' : 'emails when an agent needs you');
+	const name = $derived(
+		data.kind === 'updates'
+			? 'product updates'
+			: data.kind === 'daily'
+				? 'daily emails'
+				: 'emails when an agent needs you'
+	);
+	const stillSent = $derived(
+		data.kind === 'updates'
+			? 'This only stops news about Agent Relay. Your notification settings stay as they are.'
+			: 'Your deliveries still arrive in Agent Relay.'
+	);
 </script>
 
 <svelte:head>
@@ -22,13 +33,13 @@
 		{#if form?.done}
 			<h1 class="mt-5 text-lg font-semibold">You will not get these emails anymore</h1>
 			<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
-				Your deliveries still arrive. Turn emails back on under Account in
+				{stillSent} Turn these emails back on under Account in
 				<a class="underline" href="/portal/account">Agent Relay</a>.
 			</p>
 		{:else if data.kind}
 			<h1 class="mt-5 text-lg font-semibold">Stop {name}?</h1>
 			<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">
-				Your deliveries still arrive in Agent Relay.
+				{stillSent}
 			</p>
 			<form method="POST" class="mt-5"><Button type="submit">Stop these emails</Button></form>
 		{:else}
