@@ -1,7 +1,8 @@
 import type { JsonObject } from '$lib/server/db';
 import type { SessionOptions } from '$lib/server/session-options';
 
-export type SpendRequestStatus = 'pending' | 'approved' | 'rejected' | 'paid' | 'failed';
+export type SpendRequestStatus =
+	'pending' | 'withdrawn' | 'approved' | 'rejected' | 'paid' | 'failed';
 
 export type SpendRequestRecord = {
 	id: string;

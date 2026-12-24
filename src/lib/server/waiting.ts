@@ -6,6 +6,7 @@ import type { Sql } from 'postgres';
  */
 export const needsYouCondition = (db: Sql) => db`(
 	s.archived_at IS NULL
+	AND s.withdrawn_at IS NULL
 	AND (
 		COALESCE(d.status = 'pending', FALSE)
 		OR COALESCE(r.status = 'pending', FALSE)

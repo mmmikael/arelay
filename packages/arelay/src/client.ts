@@ -342,6 +342,21 @@ export class ArelayClient {
 		};
 	}
 
+	/**
+	 * Take back a request that is still waiting for the human. Fails when they already decided, or
+	 * when another agent made it.
+	 */
+	async withdraw(sessionId: string, options: { reason?: string } = {}): Promise<void> {
+		const reason = options.reason?.trim();
+		if (reason && reason.length > 500) throw new Error('Keep the reason under 500 characters.');
+		await this.#request(`/api/agent/sessions/${encodeURIComponent(sessionId)}/withdraw`, {
+			method: 'POST',
+			body: JSON.stringify({
+				encrypted_reason: reason ? await encryptString(reason, await this.#publicKey()) : null
+			})
+		});
+	}
+
 	/** Checks until there is a final response, or returns the current state after the wait. */
 	async waitForResponse(
 		sessionId: string,

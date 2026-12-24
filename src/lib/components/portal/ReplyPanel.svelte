@@ -22,6 +22,7 @@
 		encryptedQuestion,
 		encryptedReplyKey,
 		expiresAt,
+		withdrawnAt,
 		reply,
 		onUnlock
 	}: {
@@ -32,6 +33,7 @@
 		encryptedQuestion: JsonObject | null;
 		encryptedReplyKey: JsonObject;
 		expiresAt: string | Date | null;
+		withdrawnAt: string | Date | null;
 		reply: { encrypted_copy: JsonObject; created_at: string | Date } | null;
 		onUnlock?: () => Promise<boolean>;
 	} = $props();
@@ -42,7 +44,13 @@
 	let busy = $state(false);
 	let error = $state('');
 
-	const status = $derived(questionStatus({ replied: Boolean(reply), expires_at: expiresAt }));
+	const status = $derived(
+		questionStatus({
+			replied: Boolean(reply),
+			expires_at: expiresAt,
+			withdrawn_at: withdrawnAt
+		})
+	);
 	const isQuestion = $derived(encryptedQuestion !== null);
 
 	$effect(() => {
@@ -143,7 +151,7 @@
 				This question expired {new Date(expiresAt!).toLocaleString()}. The agent went on without an
 				answer.
 			</p>
-		{:else}
+		{:else if status === 'pending'}
 			{#if answers.length}
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Suggested answers">
 					{#each answers as answer (answer)}

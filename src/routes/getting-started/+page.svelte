@@ -218,7 +218,8 @@ hermes gateway start
 							{@render codeBlock('mcp-json', MCP_JSON)}
 							<p>
 								The tools are <code>deliver_to_inbox</code>, <code>ask_human</code>,
-								<code>get_response</code>, <code>submit_email_draft</code>,
+								<code>get_response</code>, <code>withdraw_request</code>,
+								<code>submit_email_draft</code>,
 								<code>submit_spend_request</code> and <code>list_inbox_sessions</code>.
 							</p>
 						{:else if activePath === 'cli'}

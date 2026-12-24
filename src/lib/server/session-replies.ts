@@ -48,7 +48,7 @@ export function parseExpiry(
 	return { ok: true, value: new Date(time) };
 }
 
-/** False when the session already has a reply, or its agent cannot receive one. */
+/** False when the session already has a reply, its agent cannot receive one, or took it back. */
 export async function saveReply(
 	db: Sql | TransactionSql,
 	sessionId: string,
@@ -63,6 +63,9 @@ export async function saveReply(
 			AND owner_user_id = ${ownerUserId}
 			AND encrypted_reply_key IS NOT NULL
 			AND (expires_at IS NULL OR expires_at > NOW())
+			AND withdrawn_at IS NULL
+		-- Waits for an agent that is taking this request back.
+		FOR UPDATE
 		ON CONFLICT (session_id) DO NOTHING
 		RETURNING session_id
 	`;
@@ -145,7 +148,7 @@ export type AgentResponse = {
 	replied_at: Date | null;
 };
 
-const FINAL_STATUSES = new Set(['answered', 'expired', 'rejected', 'sent', 'paid']);
+const FINAL_STATUSES = new Set(['answered', 'expired', 'rejected', 'sent', 'paid', 'withdrawn']);
 
 /** What an agent may know about a request it made. */
 export async function getAgentResponse(
@@ -161,6 +164,7 @@ export async function getAgentResponse(
 				r.status,
 				CASE
 					WHEN y.session_id IS NOT NULL THEN 'answered'
+					WHEN s.withdrawn_at IS NOT NULL THEN 'withdrawn'
 					WHEN s.expires_at <= NOW() THEN 'expired'
 					ELSE 'pending'
 				END

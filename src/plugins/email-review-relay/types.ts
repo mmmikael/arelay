@@ -2,7 +2,8 @@ import type { JsonObject } from '$lib/server/db';
 import type { SessionOptions } from '$lib/server/session-options';
 import type { EmailInlineAttachment } from '$lib/email-inline-images';
 
-export type EmailDraftStatus = 'pending' | 'approved' | 'rejected' | 'sent' | 'failed';
+export type EmailDraftStatus =
+	'pending' | 'withdrawn' | 'approved' | 'rejected' | 'sent' | 'failed';
 
 export type EmailDraftRecord = {
 	id: string;

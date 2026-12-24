@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ArelayClient, type DeliverFile } from './client.js';
-import { describeResponse, runMcpServer } from './mcp.js';
+import { describeResponse, runMcpServer, withdrawAll } from './mcp.js';
 import { FileReplyKeyStore } from './replies.js';
 import { PACKAGE_VERSION } from './version.js';
 
@@ -13,6 +13,7 @@ Usage:
   arelay send <file...> [--title <title>] [--summary <text>] [--session <id>] [--problem] [--thread <name>]
   arelay ask <question> [--context <text>] [--option <answer>]... [--file <path>]... [--expires <minutes>] [--wait <minutes>]
   arelay wait <session> [--for <minutes>]
+  arelay withdraw <session...> [--reason <text>]
   arelay check
   arelay mcp
 
@@ -20,6 +21,7 @@ Commands:
   send     Encrypt and deliver files to the inbox (creates a session unless --session is given)
   ask      Ask the human a question; with --wait, also wait for the answer
   wait     Wait for the response to a question, email draft or spend request
+  withdraw Take back requests that still wait for the human
   check    Verify the token and encryption setup, then print account status
   mcp      Run the MCP server on stdio (for Claude Code, Cursor, and other MCP hosts)
 
@@ -33,6 +35,7 @@ Options:
   --option <answer>   A suggested answer (up to four)
   --expires <minutes> Close the question after this time
   --wait, --for       Minutes to wait (exit code 3 when there is no response in time)
+  --reason <text>     Why you withdraw, shown to the human
   --url <url>         Relay base URL (default: $ARELAY_URL or https://arelay.app)
   --token <token>     Agent API token (default: $ARELAY_TOKEN)
   --version           Print the version
@@ -220,6 +223,18 @@ async function commandWait(args: string[]): Promise<void> {
 	await waitAndPrint(clientFromFlags(values), sessionId, minutes(values.for, '--for') ?? 50 / 60);
 }
 
+async function commandWithdraw(args: string[]): Promise<void> {
+	const { values, positionals } = parseArgs({
+		args,
+		allowPositionals: true,
+		options: { reason: { type: 'string' }, url: { type: 'string' }, token: { type: 'string' } }
+	});
+	if (positionals.length === 0) fail('No session. Usage: arelay withdraw <session...>');
+	const results = await withdrawAll(clientFromFlags(values), positionals, values.reason);
+	console.log(JSON.stringify(results, null, 2));
+	if (results.some((result) => !result.withdrawn)) process.exitCode = 1;
+}
+
 async function commandCheck(args: string[]): Promise<void> {
 	const { values } = parseArgs({
 		args,
@@ -267,6 +282,9 @@ async function main(): Promise<void> {
 			break;
 		case 'wait':
 			await commandWait(rest);
+			break;
+		case 'withdraw':
+			await commandWithdraw(rest);
 			break;
 		case 'check':
 			await commandCheck(rest);

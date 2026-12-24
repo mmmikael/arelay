@@ -122,7 +122,7 @@ const MAX_WAIT_SECONDS = 50;
 const replacesInput = z
 	.string()
 	.optional()
-	.describe('session_id of the rejected request that this one corrects.');
+	.describe('session_id of the rejected or withdrawn request that this one corrects.');
 
 /** Explains a response, so the agent knows what to do next. */
 export function describeResponse(response: HumanResponse): string {
@@ -138,6 +138,9 @@ export function describeResponse(response: HumanResponse): string {
 	}
 	if (status === 'expired') {
 		return 'The question expired without an answer. Do not treat this as approval.';
+	}
+	if (status === 'withdrawn') {
+		return 'You withdrew this request. The human did not decide on it.';
 	}
 	if (status === 'rejected') {
 		return response.reply?.text
@@ -163,6 +166,21 @@ function responseResult(response: HumanResponse) {
 		error: response.error ?? undefined,
 		note: describeResponse(response)
 	};
+}
+
+/** One at a time, and one failure does not stop the rest. */
+export async function withdrawAll(client: ArelayClient, sessionIds: string[], reason?: string) {
+	const results: Array<{ session_id: string; withdrawn: boolean; error?: string }> = [];
+	for (const session_id of new Set(sessionIds)) {
+		try {
+			await client.withdraw(session_id, { reason });
+			results.push({ session_id, withdrawn: true });
+		} catch (err) {
+			const error = err instanceof Error ? err.message : String(err);
+			results.push({ session_id, withdrawn: false, error });
+		}
+	}
+	return results;
 }
 
 export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promise<void> {
@@ -317,6 +335,38 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					timeoutMs: (args.wait_seconds ?? 0) * 1000
 				});
 				return textResult(responseResult(response));
+			} catch (err) {
+				return errorResult(err);
+			}
+		}
+	);
+
+	server.registerTool(
+		'withdraw_request',
+		{
+			title: 'Withdraw requests',
+			description:
+				'Take back questions, email drafts or spend requests that you submitted and that still wait for ' +
+				'the human, so they do not have to reject each one. Use it when a request is wrong, outdated or no ' +
+				'longer needed. It stays visible to the human as withdrawn. It fails when they already decided. To ' +
+				'correct a request, withdraw it, then submit the new one with replaces.',
+			inputSchema: {
+				session_ids: z
+					.array(z.string())
+					.min(1)
+					.max(50)
+					.describe('The session_ids returned when you submitted them.'),
+				reason: z
+					.string()
+					.max(500)
+					.optional()
+					.describe('Short reason, shown to the human. Encrypted.')
+			}
+		},
+		async (args) => {
+			try {
+				const results = await withdrawAll(getClient(), args.session_ids, args.reason);
+				return { ...textResult(results), isError: results.every((result) => !result.withdrawn) };
 			} catch (err) {
 				return errorResult(err);
 			}

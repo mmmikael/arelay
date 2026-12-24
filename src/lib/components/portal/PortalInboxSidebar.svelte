@@ -65,6 +65,7 @@
 		is_archived?: boolean;
 		delivery_type?: string;
 		expires_at?: string | Date | null;
+		withdrawn_at?: string | Date | null;
 		replied?: boolean;
 		attention?: string;
 		needs_you?: boolean;
@@ -1249,7 +1250,9 @@
 														? 'Needs your answer'
 														: part.status === 'answered'
 															? 'Answered'
-															: 'Expired'}</span
+															: part.status === 'withdrawn'
+																? 'Withdrawn'
+																: 'Expired'}</span
 												>
 											{:else}
 												<span
