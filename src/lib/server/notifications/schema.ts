@@ -11,13 +11,15 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inboxSessions, users } from '../db-schema';
 
-/** No row means the defaults: emails about approvals on, daily count off. */
+/** No row means the defaults: emails about approvals on, daily count and product updates off. */
 export const notificationPreferences = pgTable('notification_preferences', {
 	userId: uuid('user_id')
 		.primaryKey()
 		.references(() => users.id, { onDelete: 'cascade' }),
 	approvalEmails: boolean('approval_emails').default(true).notNull(),
 	dailyEmail: boolean('daily_email').default(false).notNull(),
+	/** News about the product. Only for people who said yes. */
+	productUpdates: boolean('product_updates').default(false).notNull(),
 	dailyHour: integer('daily_hour').default(8).notNull(),
 	timeZone: text('time_zone').default('UTC').notNull(),
 	lastDailyAt: timestamp('last_daily_at', { withTimezone: true }),

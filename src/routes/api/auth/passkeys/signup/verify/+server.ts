@@ -12,6 +12,7 @@ import {
 	recordLegalAcceptance,
 	updateWebAuthnCredentialCounter
 } from '$lib/server/db';
+import { setProductUpdates } from '$lib/server/notifications/db';
 import { createSession, getSessionCookieName, getSessionMaxAge } from '$lib/server/session';
 import { consumeRegisterChallenge, getWebAuthnSettings } from '$lib/server/webauthn';
 
@@ -77,6 +78,8 @@ export const POST: RequestHandler = async ({ cookies, locals, request, url }) =>
 				privacyVersion: challenge.privacyVersion
 			})) ?? user;
 	}
+
+	await setProductUpdates(user.id, challenge.productUpdates === true);
 
 	const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
 	await createWebAuthnCredential({

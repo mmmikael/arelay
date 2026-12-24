@@ -232,7 +232,13 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 	it('sends the daily count once a day, and nothing when there is nothing new', async () => {
 		await saveNotificationPreferences(
 			userId,
-			{ approvalEmails: false, dailyEmail: true, dailyHour: 0, timeZone: 'UTC' },
+			{
+				approvalEmails: false,
+				dailyEmail: true,
+				productUpdates: false,
+				dailyHour: 0,
+				timeZone: 'UTC'
+			},
 			null
 		);
 		await runNotificationTick(ORIGIN);
@@ -249,13 +255,20 @@ describe.skipIf(!TEST_DB_URL)('notification worker', () => {
 	it('turning one kind off leaves the other alone', async () => {
 		await saveNotificationPreferences(
 			userId,
-			{ approvalEmails: true, dailyEmail: true, dailyHour: 9, timeZone: 'Asia/Hong_Kong' },
+			{
+				approvalEmails: true,
+				dailyEmail: true,
+				productUpdates: false,
+				dailyHour: 9,
+				timeZone: 'Asia/Hong_Kong'
+			},
 			null
 		);
 		await turnOffEmails(userId, 'daily');
 		expect(await getNotificationPreferences(userId)).toEqual({
 			approvalEmails: true,
 			dailyEmail: false,
+			productUpdates: false,
 			dailyHour: 9,
 			timeZone: 'Asia/Hong_Kong'
 		});

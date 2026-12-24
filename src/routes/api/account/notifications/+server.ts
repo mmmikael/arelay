@@ -3,7 +3,10 @@ import type { RequestHandler } from './$types';
 import { routeJsonError } from '$lib/server/api-error';
 import { areNotificationsEnabled } from '$lib/server/notifications/config';
 import { isTimeZone, localTime } from '$lib/server/notifications/daily';
-import { saveNotificationPreferences } from '$lib/server/notifications/db';
+import {
+	getNotificationPreferences,
+	saveNotificationPreferences
+} from '$lib/server/notifications/db';
 
 export const PUT: RequestHandler = async ({ locals, request }) => {
 	if (!areNotificationsEnabled()) {
@@ -13,6 +16,9 @@ export const PUT: RequestHandler = async ({ locals, request }) => {
 	const { approvalEmails, dailyEmail, dailyHour, timeZone } = body ?? {};
 	if (typeof approvalEmails !== 'boolean' || typeof dailyEmail !== 'boolean') {
 		return routeJsonError(locals, 400, 'approvalEmails and dailyEmail must be true or false');
+	}
+	if (body?.productUpdates !== undefined && typeof body.productUpdates !== 'boolean') {
+		return routeJsonError(locals, 400, 'productUpdates must be true or false');
 	}
 	if (
 		typeof dailyHour !== 'number' ||
@@ -28,7 +34,10 @@ export const PUT: RequestHandler = async ({ locals, request }) => {
 
 	const now = new Date();
 	const passed = localTime(now, timeZone).hour >= dailyHour;
-	const preferences = { approvalEmails, dailyEmail, dailyHour, timeZone };
+	// Left out by a tab opened before this setting existed: keep what is stored.
+	const productUpdates =
+		body?.productUpdates ?? (await getNotificationPreferences(locals.user!.id)).productUpdates;
+	const preferences = { approvalEmails, dailyEmail, productUpdates, dailyHour, timeZone };
 	await saveNotificationPreferences(locals.user!.id, preferences, passed ? now : null);
 	return json({ preferences });
 };
