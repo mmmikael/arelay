@@ -13,7 +13,7 @@ describe('buildAgentSetupInstructions', () => {
 		);
 		expect(text).toContain('"ARELAY_TOKEN": "ar_abc123"');
 		expect(text).toContain('ARELAY_TOKEN=ar_abc123 npx -y @arelay/cli check');
-		expect(text).toContain('AGENT_API_TOKEN=ar_abc123');
+		expect(text).toContain('The skill reads ARELAY_TOKEN=ar_abc123 from the environment.');
 		expect(text).not.toContain(AGENT_TOKEN_PLACEHOLDER);
 		expect(text).not.toContain('placeholder');
 	});
@@ -36,7 +36,10 @@ describe('buildAgentSetupInstructions', () => {
 		});
 		expect(selfHosted).toContain('--env ARELAY_URL=https://relay.example.com ');
 		expect(selfHosted).toContain('"ARELAY_URL": "https://relay.example.com"');
-		expect(selfHosted).toContain('AGENT_RELAY_URL=https://relay.example.com');
+		expect(selfHosted).toContain(
+			'The skill reads ARELAY_TOKEN=ar_x ARELAY_URL=https://relay.example.com from the environment.'
+		);
+		expect(selfHosted).not.toMatch(/AGENT_(API_TOKEN|RELAY_URL)/);
 	});
 
 	it('explains the approval behaviour the agent must follow', () => {
