@@ -31,6 +31,7 @@
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import Bot from '@lucide/svelte/icons/bot';
 	import FileText from '@lucide/svelte/icons/file-text';
+	import Gift from '@lucide/svelte/icons/gift';
 	import Github from '@lucide/svelte/icons/github';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import KeyRound from '@lucide/svelte/icons/key-round';
@@ -341,9 +342,19 @@
 			<span class="text-xl font-bold whitespace-nowrap sm:text-2xl">Agent Relay</span>
 		</a>
 		<div class="header-actions">
-			<a href="/getting-started" class="header-link">Getting started</a>
-			<a href="/pricing" class="header-link">Pricing</a>
-			<a href="/security" class="header-link">Security</a>
+			<nav aria-label="Main" class="header-links">
+				<a href="/getting-started" class="header-link">Getting started</a>
+				<a href="/pricing" class="header-link">Pricing</a>
+				<a href="/security" class="header-link">Security</a>
+			</nav>
+			<a
+				href="/whats-new"
+				title="What's new"
+				aria-label="What's new"
+				class="header-news inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+			>
+				<Gift class="h-4 w-4" />
+			</a>
 			<ThemeToggle />
 			<a
 				href="https://github.com/mmmikael/arelay"
@@ -737,7 +748,8 @@
 		padding-top: 2rem;
 	}
 
-	.header-actions {
+	.header-actions,
+	.header-links {
 		align-items: center;
 		display: flex;
 		gap: 0.65rem;
@@ -751,20 +763,32 @@
 		white-space: nowrap;
 	}
 
-	@media (max-width: 520px) {
-		/* Brand plus links do not fit one row on phones: let the actions drop to a
-		   second row rather than clipping the theme toggle at the viewport edge. */
+	@media (max-width: 819px) {
+		/* The footer also links to the source. */
+		.header-actions .source-badge {
+			display: none;
+		}
+	}
+
+	@media (max-width: 600px) {
+		/* Brand, news and theme toggle on the first row, links on their own row below. */
 		.login-header {
 			flex-wrap: wrap;
-			row-gap: 0.75rem;
+			gap: 0.75rem 0.5rem;
 		}
 
 		.header-actions {
+			display: contents;
+		}
+
+		.header-news {
 			margin-left: auto;
 		}
 
-		.header-actions .source-badge {
-			display: none;
+		.header-links {
+			gap: 0.5rem 1rem;
+			order: 1;
+			width: 100%;
 		}
 	}
 
