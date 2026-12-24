@@ -3,7 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { z } from 'zod';
-import { ArelayClient, type DeliverFile, type HumanResponse } from './client.js';
+import { ArelayClient, deliveryReceipt, type DeliverFile, type HumanResponse } from './client.js';
 import { PACKAGE_VERSION } from './version.js';
 
 const fileInput = z
@@ -248,9 +248,7 @@ export async function runMcpServer(env: NodeJS.ProcessEnv = process.env): Promis
 					thread: args.thread
 				});
 				return textResult({
-					session_id: result.sessionId,
-					portal_url: result.portalUrl,
-					delivered: result.artifacts.map((artifact) => artifact.filename),
+					...deliveryReceipt(result),
 					note: 'Share the portal_url with the human; they unlock it with their passkey.'
 				});
 			} catch (err) {

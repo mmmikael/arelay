@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ArelayClient, type DeliverFile } from './client.js';
+import { ArelayClient, deliveryReceipt, type DeliverFile } from './client.js';
 import { describeResponse, runMcpServer, withdrawAll } from './mcp.js';
 import { FileReplyKeyStore } from './replies.js';
 import { PACKAGE_VERSION } from './version.js';
@@ -129,17 +129,7 @@ async function commandSend(args: string[]): Promise<void> {
 		thread: values.thread
 	});
 
-	console.log(
-		JSON.stringify(
-			{
-				session_id: result.sessionId,
-				portal_url: result.portalUrl,
-				delivered: result.artifacts.map((artifact) => artifact.filename)
-			},
-			null,
-			2
-		)
-	);
+	console.log(JSON.stringify(deliveryReceipt(result), null, 2));
 }
 
 function minutes(value: string | undefined, name: string): number | undefined {
