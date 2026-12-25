@@ -126,6 +126,39 @@ describe('sendViaCloudflare', () => {
 			})
 		).rejects.toThrow('Invalid token');
 	});
+
+	it('says what to check when Cloudflare calls the email invalid, without the addresses', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: false,
+				status: 400,
+				text: async () =>
+					JSON.stringify({
+						success: false,
+						errors: [{ code: 10202, message: 'email.sending.error.email.invalid' }]
+					})
+			})
+		);
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		const error: Error = await sendViaCloudflare({
+			accountId: 'acct-1',
+			apiToken: 'token-1',
+			to: 'user@example.com',
+			from: { email: 'noreply@yourdomain.com' },
+			subject: 'Hello',
+			html: '<p>Hi</p>'
+		}).then(
+			() => expect.unreachable(),
+			(err) => err
+		);
+
+		expect(error.message).toContain('domain set up for Email Sending');
+		expect(error.message).toContain('approve it again');
+		expect(error.message).not.toMatch(/user@example|yourdomain|email\.sending\.error/);
+		errorSpy.mockRestore();
+	});
 });
 
 describe('validateCloudflareEmailCredentials', () => {
