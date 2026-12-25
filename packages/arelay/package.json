@@ -1,6 +1,6 @@
 {
 	"name": "@arelay/cli",
-	"version": "0.4.1",
+	"version": "0.4.2",
 	"mcpName": "io.github.mmmikael/arelay",
 	"publishConfig": {
 		"access": "public"
@@ -54,7 +54,7 @@
 	"dependencies": {
 		"@arelay/core": "^0.1.0",
 		"@modelcontextprotocol/sdk": "^1.32.0",
-		"zod": "^3.25.0"
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@types/node": "^22.14.1",
