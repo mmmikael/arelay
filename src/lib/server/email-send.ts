@@ -79,6 +79,12 @@ export async function sendViaCloudflare(input: SendEmailInput): Promise<Cloudfla
 				`Cloudflare rejected the saved API token (code ${code}). In Cloudflare, check that the token is active and has the Email Sending: Edit permission for this account, then save it again in Account settings.`
 			);
 		}
+		if (result?.errors?.[0]?.code === CLOUDFLARE_INVALID_EMAIL_CODE) {
+			// Stored unencrypted, so it must not name the addresses.
+			throw new Error(
+				"Cloudflare rejected this email as invalid (code 10202) without saying why. Check that the From address uses a domain set up for Email Sending in your Cloudflare account, that every address is correct, and that the From name isn't empty. Then edit the email and approve it again."
+			);
+		}
 		const message =
 			result?.errors?.[0]?.message || `Cloudflare email send failed (${response.status})`;
 		throw new Error(message);
@@ -102,6 +108,8 @@ async function readCloudflareApiResult(response: Response): Promise<CloudflareAp
  * 10101/10102 are the Email Sending API's own missing-token / lacks-permission codes.
  */
 const CLOUDFLARE_AUTH_ERROR_CODES = new Set([10000, 10101, 10102]);
+/** "Invalid email content". Cloudflare gives no reason; often seen with an unusable sender. */
+const CLOUDFLARE_INVALID_EMAIL_CODE = 10202;
 /** Cloudflare rejected the Authorization header itself (stray characters in the token). */
 const CLOUDFLARE_BAD_HEADER_CODES = new Set([6003, 6111]);
 
