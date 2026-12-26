@@ -57,8 +57,8 @@ table, written only by the Stripe webhook handler.
    Also set `STRIPE_PORTAL_CONFIGURATION` (see below).
 
 3. **Run migrations** — adds the `billing_accounts` table. On Railway this happens
-   automatically via `preDeployCommand` in `railway.toml`; elsewhere run
-   `npm run db:migrate`.
+   automatically if the service's pre-deploy command is `npm run db:migrate`;
+   elsewhere run that command yourself.
 
 4. **Taxes**: `STRIPE_AUTOMATIC_TAX=true` enables Stripe Tax on checkout, but only
    enable it **after** adding a tax registration in Stripe — with no active
