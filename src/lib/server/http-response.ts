@@ -1,6 +1,5 @@
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { jsonError, type ApiErrorBody } from '$lib/server/api-error';
-import type { NumericRange } from '@sveltejs/kit';
 import type { Logger } from 'pino';
 
 export const PUBLIC_SERVICE_UNAVAILABLE = 'Service unavailable.';
@@ -60,7 +59,7 @@ export function finishResponse(
 
 export function hookJsonError(
 	ctx: RequestContext,
-	status: NumericRange<400, 599>,
+	status: number,
 	error: string,
 	options?: Omit<ApiErrorBody, 'error' | 'requestId'>
 ): Response {

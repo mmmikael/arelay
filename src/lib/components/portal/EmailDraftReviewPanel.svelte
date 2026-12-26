@@ -2,7 +2,7 @@
 	import { describeEmail, type ApprovalProof } from '$lib/approval-proof';
 	import { signApprovals } from '$lib/sign-approvals';
 	import { beforeNavigate, invalidate } from '$app/navigation';
-	import { navigating, page } from '$app/stores';
+	import { navigating, page } from '$app/state';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { registerDraftEditor, queueDraftSave } from '$lib/email-draft-save-queue';
 	import { encryptString } from '$lib/e2ee';
@@ -454,7 +454,7 @@
 			const publicKeyJwk = $e2eeConfig.publicKeyJwk;
 			let reviewVersion: string | undefined;
 			let approval: ApprovalProof | undefined;
-			if ($page.data.approvals?.signEmails && publicKeyJwk) {
+			if (page.data.approvals?.signEmails && publicKeyJwk) {
 				// Saving edits changes the version, so read it just before signing.
 				const review = await fetch(`/api/sessions/${draftSessionId}/email/review`, {
 					cache: 'no-store'
@@ -483,7 +483,7 @@
 			const res = await fetch(`/api/sessions/${draftSessionId}/email/approve`, init);
 			const result = await res.json();
 			// A failed send also changes the draft's status.
-			if (!disposed && !$navigating)
+			if (!disposed && !navigating.to)
 				await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
 			if (!res.ok) throw new Error(result.error || 'Could not approve email');
 		} catch (err) {
@@ -495,7 +495,7 @@
 	}
 
 	async function afterReject() {
-		if (!disposed && !$navigating)
+		if (!disposed && !navigating.to)
 			await Promise.all([invalidate('inbox:session'), invalidate('inbox:sessions')]);
 	}
 

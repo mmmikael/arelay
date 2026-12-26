@@ -1,12 +1,13 @@
-import { redirect, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
-import { dev } from '$app/environment';
-import type { ResolveOptions } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
+import type { Handle, HandleServerError, ResolveOptions, ServerInit } from '@sveltejs/kit/hooks';
+import { dev } from '$app/env';
 import { enforcePublicAuthIpRateLimit, isPublicAuthPath } from '$lib/server/auth-rate-limit';
 import { readBearerToken, resolveAgent } from '$lib/server/agent-auth';
 import {
 	peekFailedAgentAuthIpRateLimit,
 	recordFailedAgentAuthIpRateLimit
 } from '$lib/server/agent-rate-limit';
+import { isCrossSiteRequest } from '$lib/server/csrf';
 import { ensureSchema, getE2eeConfig, getSessionUser } from '$lib/server/db';
 import { hasCurrentLegalVersions } from '$lib/legal';
 import { routeRateLimitResponse } from '$lib/server/api-error';
@@ -93,10 +94,7 @@ function rateLimitResponse(ctx: RequestContext, retryAfterSeconds: number): Resp
 async function handleHealthRequest(
 	ctx: RequestContext,
 	event: Parameters<Handle>[0]['event'],
-	resolve: (
-		event: Parameters<Handle>[0]['event'],
-		opts?: ResolveOptions
-	) => Response | Promise<Response>
+	resolve: (event: Parameters<Handle>[0]['event'], opts?: ResolveOptions) => Promise<Response>
 ): Promise<Response> {
 	if (event.url.pathname === '/health/ready') {
 		const readyLimit = enforceHealthReadyIpRateLimit(getRequestClientIp(event));
@@ -144,12 +142,18 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.authenticated = false;
 	event.locals.user = null;
 
+	// SvelteKit's own check is off (see vite.config.ts). Like it, this one is not used in development.
+	if (!dev && isCrossSiteRequest(event.request, event.url)) {
+		return hookJsonError(ctx, 403, `Cross-site ${event.request.method} requests are forbidden.`);
+	}
+
 	const bodyLimit = requestBodyLimitBytes(path);
 	if (bodyLimit !== null) {
 		if (declaredBodyTooLarge(event.request, bodyLimit)) {
 			return hookJsonError(ctx, 413, 'Request body too large.');
 		}
-		event.request = limitUndeclaredBody(event.request, bodyLimit);
+		// Typed as read-only, but the routes read the body from this property.
+		(event as { request: Request }).request = limitUndeclaredBody(event.request, bodyLimit);
 	}
 
 	if (path === '/health' || path === '/health/ready') {
@@ -278,22 +282,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return finishResponse(response, ctx, { startedAt });
 };
 
-export const handleError: HandleServerError = ({ error, event, status, message }) => {
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	const { requestId } = event.locals;
+	const details = { path: event.url.pathname, method: event.request.method, requestId };
 	const log = event.locals.log ?? rootLogger;
-	log.error(
-		{
-			err: error,
-			status,
-			path: event.url.pathname,
-			method: event.request.method,
-			requestId: event.locals.requestId
-		},
-		'unhandled error'
-	);
 
-	const clientMessage = dev ? message : 'Internal Server Error';
-	return {
-		message: clientMessage,
-		requestId: event.locals.requestId
-	};
+	// Thrown on purpose with `error()`, such as "Session not found". Its message is meant to be seen.
+	if (kind === 'app') return { requestId };
+	// Found by SvelteKit itself, such as a page that does not exist.
+	if (kind !== 'unknown') {
+		log.warn({ ...details, status: error.status }, error.message);
+		return { requestId };
+	}
+
+	log.error({ ...details, err: error, status: 500 }, 'unhandled error');
+	const message = dev && error instanceof Error ? error.message : 'Internal Server Error';
+	return { message, requestId };
 };

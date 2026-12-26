@@ -1,4 +1,4 @@
-import { building } from '$app/environment';
+import { building } from '$app/env';
 import { rootLogger } from '$lib/server/logger';
 import { sendSystemEmail } from '$lib/server/mailer';
 import {

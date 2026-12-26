@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { decryptStripeSecretKey, isUserStripeConfigured } from './credentials';
 import { getUserStripeCredentials } from './db';
 import type { SpendRequestChargeFields, SpendRequestRecord, StripeChargeResult } from './types';

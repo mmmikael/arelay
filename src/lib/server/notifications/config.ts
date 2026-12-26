@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { isTruthyEnv } from '$lib/plugin-registry';
 
 /** Off by default, so updating a self-hosted server never starts sending mail by itself. */

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { afterNavigate, goto, invalidate } from '$app/navigation';
-	import { navigating, page } from '$app/stores';
+	import { navigating, page } from '$app/state';
 	import { clearE2eePasskeyHint } from '$lib/e2ee-passkey-hint';
 	import { clearLoginHints } from '$lib/login-hint';
 	import { e2eePrivateKey, resetE2eeClientState } from '$lib/e2ee-store';
@@ -41,17 +41,17 @@
 	let visibleSessionIds = $state<string[]>([]);
 	let decryptedSessions = $state<Record<string, SidebarSessionMeta>>({});
 
-	const activeSessionId = $derived($page.params.sessionId ?? null);
-	const isAccountPage = $derived($page.url.pathname === '/portal/account');
-	const isSetupPage = $derived($page.url.pathname === '/portal/setup');
+	const activeSessionId = $derived(page.params.sessionId ?? null);
+	const isAccountPage = $derived(page.url.pathname === '/portal/account');
+	const isSetupPage = $derived(page.url.pathname === '/portal/setup');
 	const proFeatures = $derived(hasProFeatures(data.billing));
-	const isBriefPage = $derived($page.url.pathname === '/portal/brief');
-	const isHistoryPage = $derived($page.url.pathname === '/portal/history');
+	const isBriefPage = $derived(page.url.pathname === '/portal/brief');
+	const isHistoryPage = $derived(page.url.pathname === '/portal/history');
 	const showMobileDetail = $derived(
 		Boolean(activeSessionId) || isAccountPage || isSetupPage || isBriefPage || isHistoryPage
 	);
 	const navigatingToSessionId = $derived.by(() => {
-		const pathname = $navigating?.to?.url.pathname;
+		const pathname = navigating.to?.url.pathname;
 		if (!pathname?.startsWith('/portal/')) return null;
 		const sessionId = pathname.slice('/portal/'.length).split('/')[0];
 		return sessionId || null;
@@ -153,7 +153,7 @@
 		clearLoginHints();
 		resetE2eeClientState();
 		resetSessionPrefetch();
-		goto('/', { replaceState: true });
+		goto('/', { replace: true });
 	}
 
 	// A route invalidation can cancel a newer navigation. Apply read receipts
@@ -184,7 +184,9 @@
 		return entry?.type === 'reload';
 	}
 
-	afterNavigate(({ from, type }) => {
+	afterNavigate(({ from, type, shallow }) => {
+		// Switching files is not opening either.
+		if (shallow && type === 'goto') return;
 		pendingSessionId = null;
 		// SvelteKit leaves `to.params` empty on the first page load, so read the page instead.
 		const id = activeSessionId;
@@ -283,7 +285,7 @@
 				const body = (await response.json()) as { version?: string };
 				pollFailures = 0;
 				const version = body.version ?? '';
-				if (stopped || $navigating || pendingSessionId || version === lastInboxVersion) return;
+				if (stopped || navigating.to || pendingSessionId || version === lastInboxVersion) return;
 				// Refresh the sidebar list AND the open session detail. The inbox
 				// version also bumps when the active session's own content changes,
 				// so without `inbox:session` the right panel keeps showing stale

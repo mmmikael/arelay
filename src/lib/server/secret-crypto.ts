@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_BYTES = 12;

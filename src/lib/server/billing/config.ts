@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { isTruthyEnv } from '$lib/plugin-registry';
 
 export const STRIPE_API_BASE = 'https://api.stripe.com';

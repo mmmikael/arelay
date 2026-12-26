@@ -5,7 +5,7 @@ const env = vi.hoisted(() => ({
 	DATABASE_URL: process.env.TEST_DB_URL,
 	SESSION_SECRET: 'test-secret'
 }));
-vi.mock('$env/dynamic/private', () => ({ env }));
+vi.mock('$lib/server/env', () => ({ env }));
 
 import { getDb } from '../db-connection';
 import { createTestUser, TEST_DB_URL } from '../test-db';

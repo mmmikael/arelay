@@ -1,5 +1,5 @@
 import { buildSitemapXml, siteOriginFromRequest } from '$lib/seo';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url }) => {

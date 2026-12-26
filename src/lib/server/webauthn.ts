@@ -1,5 +1,5 @@
 import type { Cookies } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { createSignedValue, verifySignedValue } from '$lib/server/session';
 
 const REGISTER_CHALLENGE_COOKIE = 'agent_relay_webauthn_register';

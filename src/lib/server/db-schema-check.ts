@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import * as pluginRegistry from '$lib/plugin-registry';
 import { EMAIL_REVIEW_RELAY_PLUGIN_ID } from '$plugins/email-review-relay';
 import { SPEND_REVIEW_RELAY_PLUGIN_ID } from '$plugins/spend-review-relay';
@@ -11,7 +11,7 @@ let schemaReady = false;
 function isPluginEnabled(id: string): boolean {
 	const plugin = pluginRegistry.PLUGINS.find((entry) => entry.id === id);
 	if (!plugin) return false;
-	return pluginRegistry.isTruthyEnv(env[plugin.envFlag]);
+	return pluginRegistry.isTruthyEnv((env as Record<string, string | undefined>)[plugin.envFlag]);
 }
 
 function isEmailReviewRelayEnabled(): boolean {

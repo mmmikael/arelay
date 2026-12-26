@@ -6,7 +6,7 @@ import {
 	DeleteObjectsCommand
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 
 const PREFIX = `${env.S3_PREFIX || 'agent-relay'}/`;
 

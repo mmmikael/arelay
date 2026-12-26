@@ -8,7 +8,7 @@ import {
 	siteOriginFromRequest
 } from '$lib/seo';
 import { umamiEndpoint } from '$lib/umami';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {

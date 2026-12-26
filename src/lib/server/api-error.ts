@@ -1,4 +1,4 @@
-import { json, type NumericRange } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
 import type { Logger } from 'pino';
 import { buildRateLimitResponse } from '$lib/server/rate-limit';
 
@@ -14,7 +14,7 @@ export type RouteErrorLocals = {
 };
 
 export function jsonError(
-	status: NumericRange<400, 599>,
+	status: number,
 	error: string,
 	options?: { requestId?: string; retryAfterSeconds?: number }
 ): Response {
@@ -29,7 +29,7 @@ export function jsonError(
 /** Route handler JSON error — always includes `requestId` from locals. */
 export function routeJsonError(
 	locals: Pick<RouteErrorLocals, 'requestId'>,
-	status: NumericRange<400, 599>,
+	status: number,
 	error: string,
 	options?: { retryAfterSeconds?: number }
 ): Response {
@@ -38,7 +38,7 @@ export function routeJsonError(
 
 export function logAndJsonError(
 	log: Logger,
-	status: NumericRange<400, 599>,
+	status: number,
 	error: string,
 	cause: unknown,
 	options?: { requestId?: string }
@@ -50,7 +50,7 @@ export function logAndJsonError(
 /** Route handler error with structured logging — binds `requestId` from locals. */
 export function routeLogAndJsonError(
 	locals: RouteErrorLocals,
-	status: NumericRange<400, 599>,
+	status: number,
 	error: string,
 	cause: unknown
 ): Response {

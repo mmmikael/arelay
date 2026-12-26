@@ -1,5 +1,5 @@
-import { dev } from '$app/environment';
-import { env } from '$env/dynamic/private';
+import { dev } from '$app/env';
+import { env } from '$lib/server/env';
 import pino, { type Logger } from 'pino';
 
 function resolveLogLevel(): pino.Level {
