@@ -1,8 +1,0 @@
-[build]
-buildCommand = "npm run build"
-
-[deploy]
-startCommand = "npm start"
-preDeployCommand = "npm run db:migrate"
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 10

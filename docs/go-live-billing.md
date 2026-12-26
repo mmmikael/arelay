@@ -102,8 +102,8 @@ delete the variable and let the default apply.
 Billing stays off until all of `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and
 the three price ids are present, so a partial paste cannot half-enable it.
 
-Migrations need no action: `railway.toml` runs `npm run db:migrate` as its
-`preDeployCommand`, so `billing_accounts` is created on deploy.
+Migrations need no action: the Railway service runs `npm run db:migrate` as its
+pre-deploy command, so `billing_accounts` is created on deploy.
 
 ## 4. Deploy and smoke-test for free
 

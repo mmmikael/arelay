@@ -307,8 +307,7 @@ early account/auth records from an old database, copy only `users`, `webauthn_cr
 6. Configure email delivery: Cloudflare Email Sending (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `EMAIL_FROM`) or SMTP.
 7. Set `NODE_ENV=production`.
 8. Set `BODY_SIZE_LIMIT=140M` (or rely on `npm start`, which defaults to `140M` when unset). A value pinned to the old `40M` rejects the 100 MB artifacts the Pro plan allows. Routes other than artifact upload apply lower limits (`src/lib/server/request-body-limit.ts`).
-9. Migrations run automatically on each deploy via `railway.toml` (`preDeployCommand: npm run db:migrate`).
-10. Use `npm run build` as the build command and `npm start` as the start command.
+9. In the service settings, set the build command to `npm run build`, the pre-deploy command to `npm run db:migrate` and the start command to `npm start`. Without the pre-deploy command, the database is not set up or updated. If you already host on Railway, check that all three are set: they used to come from `railway.toml`, which Railway stops reading on 2027-01-01.
 
 **Existing production database (legacy `ensureSchema` → Drizzle):** on the first Drizzle deploy,
 `npm run db:migrate` detects an existing `users` table, records the baseline migration in
