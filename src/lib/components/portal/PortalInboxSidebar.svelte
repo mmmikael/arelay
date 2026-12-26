@@ -4,7 +4,7 @@
 	import { approvableIds } from '$lib/bulk-approval';
 	import type { JsonObject } from '$lib/server/db';
 	import { goto, invalidate } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { emailDraftStatusClass, emailDraftStatusLabel } from '$lib/email-draft-status';
@@ -638,7 +638,7 @@
 
 		// If the open session was deleted, leave the detail view.
 		if (activeSessionId && ids.includes(activeSessionId)) {
-			await goto('/portal', { replaceState: true });
+			await goto('/portal', { replace: true });
 		}
 
 		const results = await Promise.allSettled(
@@ -914,7 +914,7 @@
 			{#each [{ href: '/portal/brief', label: 'Daily brief', Icon: Newspaper }, { href: '/portal/history', label: 'History', Icon: History }] as { href, label, Icon } (href)}
 				<a
 					{href}
-					aria-current={$page.url.pathname === href ? 'page' : undefined}
+					aria-current={page.url.pathname === href ? 'page' : undefined}
 					class="inline-flex items-center gap-1.5 text-[#2563eb] hover:underline dark:text-blue-300"
 				>
 					<Icon class="h-3.5 w-3.5" />
@@ -1112,7 +1112,7 @@
 							<a
 								href="/portal/{session.id}"
 								draggable="false"
-								data-sveltekit-preload-data="off"
+								data-sveltekit-preload-data="false"
 								onpointerenter={(event) => hoverSession(session.id, event)}
 								onpointerleave={cancelHover}
 								onfocus={() => preloadSession(session.id)}

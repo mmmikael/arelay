@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('$lib/server/env', () => ({
 	env: {
 		SESSION_SECRET: 'test-session-secret-for-unit-tests',
 		SESSION_VERSION: '1'

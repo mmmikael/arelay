@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { forgetKeyIfSignedOut } from '$lib/stay-unlocked';
 	import { onMount } from 'svelte';
 	import {
@@ -235,7 +235,7 @@
 
 			await staleKeyForgotten;
 			await tryUnlockFromLoginPasskey(response, verifyJson);
-			await goto('/portal', { replaceState: true });
+			await goto('/portal', { replace: true });
 		} catch (err) {
 			passkeyError = err instanceof Error ? err.message : 'Passkey login failed';
 		} finally {
@@ -316,7 +316,7 @@
 			});
 			const verifyJson = await verifyRes.json();
 			if (!verifyRes.ok) throw new Error(verifyJson.error || 'Could not create account');
-			await goto('/portal', { replaceState: true });
+			await goto('/portal', { replace: true });
 		} catch (err) {
 			passkeyError = err instanceof Error ? err.message : 'Account setup failed';
 		} finally {

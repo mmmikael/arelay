@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import type { ApprovalProof } from '$lib/approval-proof';
 	import { signApprovals } from '$lib/sign-approvals';
 	import { onMount, untrack } from 'svelte';
@@ -115,8 +115,7 @@
 		const publicKey = $e2eeConfig.publicKeyJwk;
 		if (phase !== 'review' || !ready.length || !publicKey || !$e2eePrivateKey) return;
 		const approving = ready;
-		const signs =
-			$page.data.approvals?.signEmails || approving.some(({ kind }) => kind === 'spend');
+		const signs = page.data.approvals?.signEmails || approving.some(({ kind }) => kind === 'spend');
 		phase = 'sending';
 		expanded = null;
 		signError = '';

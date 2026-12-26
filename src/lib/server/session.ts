@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 
 const COOKIE_NAME = 'agent_relay_session';
 const MAX_AGE = 60 * 60 * 24 * 7;

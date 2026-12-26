@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/environment', () => ({ building: false, dev: false }));
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('$app/env', () => ({ building: false, dev: false }));
+vi.mock('$lib/server/env', () => ({
 	env: { DATABASE_URL: process.env.TEST_DB_URL, SESSION_SECRET: 'test-secret' }
 }));
 
 import { POST as rejectEmail } from '../../routes/api/sessions/[id]/email/reject/+server';
 import { POST as postReply } from '../../routes/api/sessions/[id]/reply/+server';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { decryptReply, encryptReply } from '$lib/session-reply';
 import { decryptString, encryptString } from '$lib/e2ee';
 import { createEmailDraft } from '$plugins/email-review-relay/db';

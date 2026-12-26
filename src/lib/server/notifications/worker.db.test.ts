@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/environment', () => ({ building: false, dev: false }));
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('$app/env', () => ({ building: false, dev: false }));
+vi.mock('$lib/server/env', () => ({
 	env: {
 		DATABASE_URL: process.env.TEST_DB_URL,
 		SESSION_SECRET: 'test-secret',
@@ -21,7 +21,7 @@ vi.mock('web-push', async (original) => ({
 }));
 
 import { WebPushError } from 'web-push';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { createEmailDraft } from '$plugins/email-review-relay/db';
 import { createEncryptedSession, listSessions } from '../db';
 import { getDb } from '../db-connection';

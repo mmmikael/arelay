@@ -18,7 +18,7 @@ const primary = {
 	transports: ['internal']
 };
 
-vi.mock('$env/dynamic/private', () => ({ env: { SESSION_SECRET: 'test-secret' } }));
+vi.mock('$lib/server/env', () => ({ env: { SESSION_SECRET: 'test-secret' } }));
 vi.mock('./db', () => ({
 	getUser: async () => user,
 	listPasskeysForUser: async () => [primary],

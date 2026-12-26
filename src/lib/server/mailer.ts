@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { parseFromAddress, sendViaCloudflare } from '$lib/server/email-send';
 
 /** Mail the service itself sends: sign-up codes and notifications. Never a user's drafts. */

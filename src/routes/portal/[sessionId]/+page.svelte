@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
-	import { replaceState } from '$app/navigation';
-	import { navigating, page } from '$app/stores';
+	import { goto } from '$app/navigation';
+	import { navigating, page } from '$app/state';
 	import { fetchAndDecryptArtifactBytes } from '$lib/artifact-bytes';
 	import { previewKindFor } from '$lib/artifacts';
 	import ArtifactDocument from '$lib/components/portal/ArtifactDocument.svelte';
@@ -41,7 +41,7 @@
 	let { data }: { data: PageData } = $props();
 
 	const ensureE2eeUnlocked = getContext<EnsureE2eeUnlock>(ENSURE_E2EE_UNLOCK_KEY);
-	const navigatingToSessionId = $derived($navigating?.to?.params?.sessionId);
+	const navigatingToSessionId = $derived(navigating.to?.params?.sessionId);
 	const isSwitchingSession = $derived(
 		Boolean(navigatingToSessionId && navigatingToSessionId !== data.session.id)
 	);
@@ -92,7 +92,7 @@
 	const isQuestion = $derived(data.session.delivery_type === 'question');
 	const canReply = $derived(!isReview && Boolean(data.session.encrypted_reply_key));
 	const requestedFileId = $derived(
-		chosenFileId ?? $page.state.fileId ?? $page.url.searchParams.get('file')
+		chosenFileId ?? page.state.fileId ?? page.url.searchParams.get('file')
 	);
 	const selectedFile = $derived.by(() => {
 		if (isReview || !$e2eePrivateKey || readySessionId !== data.session.id) return null;
@@ -128,11 +128,11 @@
 
 	function selectFile(id: string) {
 		chosenFileId = id;
-		const url = new URL($page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('file', id);
 		// Shallow, so switching files makes no request. Back leaves the session instead of
 		// stepping through its files, and returning to it restores the file from the state.
-		replaceState(url, { fileId: id });
+		void goto(url, { shallow: true, replace: true, state: { fileId: id } });
 	}
 
 	// Below this width the info panel covers the document, so it always starts closed there.

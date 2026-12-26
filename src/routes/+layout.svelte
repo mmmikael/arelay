@@ -12,7 +12,9 @@
 		syncUmamiOptOut();
 	});
 
-	afterNavigate(({ from, to }) => {
+	afterNavigate(({ from, to, type, shallow }) => {
+		// Switching files within a delivery is not a page view.
+		if (shallow && type === 'goto') return;
 		if (data.umami && to) void trackPageview(data.umami, to.url, from?.url ?? null);
 	});
 </script>

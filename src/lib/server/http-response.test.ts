@@ -39,12 +39,12 @@ describe('hookJsonError', () => {
 describe('publicErrorMessage', () => {
 	it('sanitizes internal errors when not in dev', async () => {
 		vi.resetModules();
-		vi.doMock('$app/environment', () => ({ dev: false }));
+		vi.doMock('$app/env', () => ({ dev: false }));
 		const { publicErrorMessage, PUBLIC_SERVICE_UNAVAILABLE } = await import('./http-response');
 		expect(publicErrorMessage('Database migrations have not been applied.')).toBe(
 			PUBLIC_SERVICE_UNAVAILABLE
 		);
-		vi.doUnmock('$app/environment');
+		vi.doUnmock('$app/env');
 		vi.resetModules();
 	});
 });

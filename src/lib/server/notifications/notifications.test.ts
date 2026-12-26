@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('$env/dynamic/private', () => ({ env: { SESSION_SECRET: 'test-secret' } }));
+vi.mock('$lib/server/env', () => ({ env: { SESSION_SECRET: 'test-secret' } }));
 
 import { createSignedValue } from '../session';
 import { isDailyDue, isTimeZone, localTime } from './daily';

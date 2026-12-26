@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 
 let sql: ReturnType<typeof postgres> | null = null;
 

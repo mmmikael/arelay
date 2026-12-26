@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import { EMAIL_REVIEW_RELAY_PLUGIN_ID } from '../plugins/email-review-relay';
 import { SPEND_REVIEW_RELAY_PLUGIN_ID } from '../plugins/spend-review-relay';
 import { getEnabledPluginsFromEnv, isTruthyEnv, PLUGINS, type Plugin } from './plugin-registry';

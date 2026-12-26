@@ -4,7 +4,7 @@ const { mockEnv } = vi.hoisted(() => ({
 	mockEnv: {} as Record<string, string | undefined>
 }));
 
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('$lib/server/env', () => ({
 	env: mockEnv
 }));
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { needsYouTitlePrefix } from '$lib/portal/sidebar-filter';
 	import { invalidate } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { decryptString, encryptString, type EncryptedEnvelope } from '$lib/e2ee';
 	import { e2eeConfig, e2eePrivateKey } from '$lib/e2ee-store';
 	import { isUmamiOptedOut, setUmamiOptOut } from '$lib/umami-opt-out';
@@ -60,7 +60,7 @@
 	async function copyAgentInstructions(tokenId: string, token: string) {
 		try {
 			await navigator.clipboard.writeText(
-				buildAgentSetupInstructions({ token, relayUrl: $page.url.origin })
+				buildAgentSetupInstructions({ token, relayUrl: page.url.origin })
 			);
 			instructionsCopiedFor = tokenId;
 			setTimeout(() => {
@@ -76,12 +76,12 @@
 	let cloudflareApiTokenInput = $state('');
 	let stripeSecretKeyInput = $state('');
 
-	const analyticsEnabled = $derived(Boolean($page.data.umami));
+	const analyticsEnabled = $derived(Boolean(page.data.umami));
 
 	onMount(() => {
 		excludeAnalytics = isUmamiOptedOut();
 		stayUnlockedMs = getStayUnlockedMs();
-		if ($page.url.searchParams.get('checkout') === 'success') {
+		if (page.url.searchParams.get('checkout') === 'success') {
 			notice = 'Payment received — thank you! Your plan updates as soon as Stripe confirms it.';
 			// The plan flips via webhook moments after redirect; refresh twice to catch it.
 			invalidate('account:billing');

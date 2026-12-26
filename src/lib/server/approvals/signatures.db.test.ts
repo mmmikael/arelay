@@ -7,8 +7,8 @@ import {
 } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/environment', () => ({ building: false, dev: false }));
-vi.mock('$env/dynamic/private', () => ({
+vi.mock('$app/env', () => ({ building: false, dev: false }));
+vi.mock('$lib/server/env', () => ({
 	env: { DATABASE_URL: process.env.TEST_DB_URL, SESSION_SECRET: 'test-secret' }
 }));
 

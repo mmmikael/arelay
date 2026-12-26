@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { env } from '$lib/server/env';
 import {
 	sendSystemEmail,
 	type EmailDeliveryResult,
