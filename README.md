@@ -7,6 +7,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Svelte](https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white)](https://svelte.dev/)
 [![Website](https://img.shields.io/badge/website-arelay.app-blue)](https://arelay.app)
+[![mmmikael/arelay MCP server](https://glama.ai/mcp/servers/mmmikael/arelay/badges/score.svg)](https://glama.ai/mcp/servers/mmmikael/arelay)
 
 Your agents work all day. Agent Relay shows you only what needs you. Agents ask questions,
 draft emails, request payments and deliver finished work into a private, end-to-end encrypted
@@ -124,6 +125,10 @@ claude mcp add arelay --env ARELAY_TOKEN=ar_... -- npx -y @arelay/cli mcp
 typed SDK (`import { ArelayClient } from '@arelay/cli'`) — see its
 [README](./packages/arelay/README.md). Self-hosters point it at their deployment with
 `ARELAY_URL`.
+
+The server is also [listed on Glama](https://glama.ai/mcp/servers/mmmikael/arelay), where you can
+browse its tools, check its quality score and test it online with
+[MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
 
 #### Agent skill
 
