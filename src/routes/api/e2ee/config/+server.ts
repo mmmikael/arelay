@@ -87,14 +87,17 @@ export const POST: RequestHandler = async ({ cookies, locals, request, url }) =>
 		}
 	}
 
-	if (passkeyCredentialId) {
+	const existing = await getE2eeConfig(locals.user!.id);
+
+	// First-time setup may use a separate encryption passkey, which is never
+	// registered for sign-in because some account passkeys cannot unlock keys.
+	if (existing && passkeyCredentialId && passkeyCredentialId !== existing.passkey_credential_id) {
 		const credentials = await listCredentialsForUser(locals.user!.id);
 		if (!credentials.some((credential) => credential.id === passkeyCredentialId)) {
 			return routeJsonError(locals, 400, 'passkeyCredentialId does not belong to this account.');
 		}
 	}
 
-	const existing = await getE2eeConfig(locals.user!.id);
 	if (
 		existing &&
 		e2eeConfigOverwriteRequired(existing, {

@@ -34,7 +34,11 @@ export const POST: RequestHandler = async ({ locals, cookies, request, url }) =>
 	const response = (await request.json()) as AuthenticationResponseJSON;
 	const credential = await getWebAuthnCredential(response.id);
 	if (!credential) {
-		return routeJsonError(locals, 404, 'Passkey is not registered for this relay.');
+		return routeJsonError(
+			locals,
+			404,
+			'That passkey cannot sign you in. Choose the one with your email address. A passkey named "agent-relay-encryption" only unlocks deliveries.'
+		);
 	}
 
 	const { origin, rpID } = getWebAuthnSettings(url);

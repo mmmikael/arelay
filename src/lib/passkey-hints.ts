@@ -10,7 +10,7 @@ export const PASSKEY_STORAGE_HINT =
 	'Encryption unlocks your private key through your passkey. On Mac, Chrome, Arc, and Edge often default to a browser passkey store that cannot do this—choose iCloud Keychain (Passwords) when prompted. Safari uses iCloud Keychain by default.';
 
 export const ENCRYPTION_PASSKEY_FALLBACK_NOTICE =
-	'Your account passkey cannot unlock encryption in this browser. You can create a separate encryption passkey instead—choose iCloud Keychain (Passwords) if you are on Mac.';
+	'Your account passkey cannot unlock encryption in this browser. You can create a separate encryption passkey instead—choose iCloud Keychain (Passwords) if you are on Mac. It only unlocks deliveries: keep signing in with your account passkey.';
 
 export function isPasskeyPrfError(message: string): boolean {
 	return (
