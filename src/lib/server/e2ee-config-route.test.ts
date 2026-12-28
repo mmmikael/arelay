@@ -181,11 +181,62 @@ describe('POST /api/e2ee/config', () => {
 		expect(upsertE2eeConfig).toHaveBeenCalled();
 	});
 
-	it('rejects passkeyCredentialId that does not belong to the account', async () => {
-		vi.mocked(getE2eeConfig).mockResolvedValue(null);
+	it('rejects switching an existing setup to a passkey outside the account', async () => {
+		vi.mocked(getE2eeConfig).mockResolvedValue({
+			public_key_jwk: testPublicKeyJwk,
+			encrypted_private_key: testEncryptedPrivateKey,
+			passkey_credential_id: 'cred-other'
+		} as unknown as Awaited<ReturnType<typeof getE2eeConfig>>);
 		vi.mocked(listCredentialsForUser).mockResolvedValue([{ id: 'cred-other' }] as Awaited<
 			ReturnType<typeof listCredentialsForUser>
 		>);
+
+		const response = await postE2eeConfig({
+			locals: humanLocals(),
+			request: new Request('http://localhost/api/e2ee/config', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					publicKeyJwk: testPublicKeyJwk,
+					encryptedPrivateKey: testEncryptedPrivateKey,
+					passkeyCredentialId: 'cred-1',
+					passkeyEncryptedPrivateKey: testPasskeyEncryptedPrivateKey,
+					confirmOverwrite: true
+				})
+			})
+		} as Parameters<typeof postE2eeConfig>[0]);
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({
+			error: expect.stringContaining('passkeyCredentialId')
+		});
+		expect(upsertE2eeConfig).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['first-time setup', null],
+		[
+			'later saves of the same setup',
+			{
+				public_key_jwk: testPublicKeyJwk,
+				encrypted_private_key: testEncryptedPrivateKey,
+				passkey_credential_id: 'cred-1'
+			}
+		]
+	])('accepts a separate encryption passkey for %s', async (_label, existing) => {
+		vi.mocked(getE2eeConfig).mockResolvedValue(
+			existing as unknown as Awaited<ReturnType<typeof getE2eeConfig>>
+		);
+		vi.mocked(listCredentialsForUser).mockResolvedValue([{ id: 'account-passkey' }] as Awaited<
+			ReturnType<typeof listCredentialsForUser>
+		>);
+		vi.mocked(upsertE2eeConfig).mockResolvedValue({
+			public_key_jwk: testPublicKeyJwk,
+			encrypted_private_key: testEncryptedPrivateKey,
+			passkey_credential_id: 'cred-1',
+			passkey_encrypted_private_key: testPasskeyEncryptedPrivateKey,
+			recovery_hint: null
+		} as unknown as Awaited<ReturnType<typeof upsertE2eeConfig>>);
 
 		const response = await postE2eeConfig({
 			locals: humanLocals(),
@@ -201,9 +252,10 @@ describe('POST /api/e2ee/config', () => {
 			})
 		} as Parameters<typeof postE2eeConfig>[0]);
 
-		expect(response.status).toBe(400);
-		expect(await response.json()).toMatchObject({
-			error: expect.stringContaining('passkeyCredentialId')
-		});
+		expect(response.status).toBe(200);
+		expect(upsertE2eeConfig).toHaveBeenCalledWith(
+			'user-1',
+			expect.objectContaining({ passkeyCredentialId: 'cred-1' })
+		);
 	});
 });
